@@ -1,0 +1,85 @@
+/* ===== 状態 =====
+   ログイン・カート・注文などの見本の状態を、このブラウザの中だけに持つ。
+   入力された名前・メール・パスワード・カード番号は保存しない。 */
+window.Store = (function () {
+  const KEY = 'shelfy-mock-1';
+  const first = () => ({
+    user: null,                 // null=未ログイン / 'member'=購入済みの会員 / 'new'=登録したばかり
+    registered: false,          // このモックで会員登録をしたか（次のログインも同じ人として扱う）
+    pending: false,             // 会員登録メールの確認待ち
+    cart: [],
+    checkout: null,             // { src:'cart'|'now'|'sub', items:[], method:'card'|'b', agree:false }
+    orders: [],                 // このモックで確定した注文
+    fav: ['p01', 'p05', 'p07', 'p03', 'p02', 'p15'],
+    follow: ['s01', 's07', 's11'],
+    sub: { p07: 'active', p21: 'ended' },
+    lesson: {},                 // 受け取り画面の「続きから」
+    receipt: {},                // 注文ごとの宛名と発行回数
+    fail: ''                    // '' / 'net'=通信失敗 / 'login'=ログイン失敗 / 'card'=カードが使えない
+  });
+  let mem = null;
+  function get() {
+    if (mem) return mem;
+    try { mem = Object.assign(first(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { mem = first(); }
+    return mem;
+  }
+  function set(patch) {
+    Object.assign(get(), patch);
+    try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* 保存できない環境ではこのページの間だけ有効 */ }
+    return mem;
+  }
+  function reset() { mem = first(); try { localStorage.removeItem(KEY); } catch (e) {} return mem; }
+  // 別ウィンドウや「戻る」で復元されたページでも最新の状態を使う
+  window.addEventListener('storage', e => { if (e.key === KEY) mem = null; });
+
+  // 利用者の切り替え。登録したばかりの人は、お気に入りも契約もない状態から始まる
+  function become(user) {
+    const s = get(), f = first();
+    if (user === 'new' && !s.registered) set({ fav: [], follow: [], sub: {}, orders: [] });
+    if (user === 'member' && !s.fav.length && !s.follow.length) set({ fav: f.fav, follow: f.follow, sub: Object.assign({}, f.sub, s.sub) });
+    set({ user, pending: false, registered: user === 'new' });
+  }
+
+  const allOrders = () => (get().user === 'member' ? get().orders.concat(DATA.orders) : get().orders);
+  const findOrder = id => allOrders().find(o => o.id === id) || null;
+
+  // 購入した商品（注文から作る。返金済みは出さない）
+  function library() {
+    const seen = {}, out = [];
+    allOrders().forEach(o => o.items.forEach(id => {
+      if (seen[id] || o.status === 'refund') return;
+      seen[id] = 1; out.push({ id, order: o });
+    }));
+    return out;
+  }
+
+  function placeOrder() {
+    const c = get().checkout;
+    const n = 123 + get().orders.length;
+    const o = {
+      id: 'SH-20261217-' + String(n).padStart(6, '0'), date: DATA.TODAY, items: c.items.slice(),
+      total: c.items.reduce((a, id) => a + DATA.product(id).price, 0),
+      status: c.method === 'card' ? 'paid' : 'wait', method: c.method === 'card' ? 'クレジットカード' : '支払い方法B', limit: '12/22'
+    };
+    const sub = Object.assign({}, get().sub);
+    c.items.forEach(id => { if (DATA.product(id).billing === 'month') sub[id] = 'active'; });
+    set({ orders: [o].concat(get().orders), sub, checkout: null, cart: get().cart.filter(id => !c.items.includes(id)) });
+    return o;
+  }
+
+  // 画面一覧から直接開くときの下準備（?as= と ?seed=）
+  function prepare(as, seed) {
+    if (as === 'guest') set({ user: null, pending: false, registered: false });
+    if (as === 'member' || as === 'new') become(as);
+    if (seed === 'zero') set({ orders: [], cart: [], checkout: null });
+    if (seed === 'cart') set({ cart: ['p01', 'p02'], checkout: null });
+    if (seed === 'checkout') set({ cart: ['p01', 'p02'], checkout: { src: 'cart', items: ['p01', 'p02'], method: 'card', agree: false } });
+    if (seed === 'sub') set({ checkout: { src: 'sub', items: ['p07'], method: 'card', agree: false } });
+    if (seed === 'done' || seed === 'wait') {
+      set({ orders: [], checkout: { src: 'cart', items: ['p01', 'p02'], method: seed === 'wait' ? 'b' : 'card', agree: true } });
+      placeOrder();
+    }
+    if (seed === 'active' || seed === 'stopping') set({ sub: { p07: seed, p21: 'ended' } });
+  }
+  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become };
+})();

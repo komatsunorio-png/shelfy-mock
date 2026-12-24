@@ -1,0 +1,15 @@
+/* 1. 基礎の値：見た目を変えるときは、まずここを直す（G案「比較しやすいマーケット」。値は AI_HANDOFF_Shelfy_G.md と g-tokens.css） */
+:root{
+  --ink:#172f45; --ink-2:#56636d; --paper:#fff; --tint:#edf6fc; --line:#ccdceb; --hair:#dde3e7; --field:#8399ab;
+  --main:#095f9d; --main-d:#074b7d; --navy:#10365c; --head-line:#09599d; --search:#11629f; --search-bg:#f1f6fa;
+  --buy:#ffce54; --buy-d:#f5bd31; --red:#b3261e; --red-l:#fdf3f1; --warn-l:#fff8e3; --warn:#8a5a00; --off:#e6ebef;
+  --notice:#f1f5f9; --feature:#e2f0fc; --rank:#f0f6fa; --starter:#f9f7ef; --tag:#eaf2fa; --tag-ink:#154e81; --rate:#89510b; --rate-l:#965000; --orange:#e08a1e;
+  --font:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Segoe UI",Meiryo,sans-serif;
+  --fs-s:13px; --fs:15px; --fs-l:17px; --fs-h3:18px; --fs-h2:26px; --fs-h1:30px; --fs-title:39px; --fs-hero:40px; --fs-card:16px; --fs-card-price:20px; --fs-price:37px; --lh:1.65;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:40px; --s8:56px;
+  --wrap:1200px; --pad:40px; --gap:12px; --gap-item:48px;
+  --r-tag:3px; --r-img:4px; --r:6px; --r-l:7px; --r-panel:9px; --r-search:15px;
+  --rule:1px solid var(--line); --rule-hair:1px solid var(--hair); --shadow:0 4px 14px rgba(16,54,92,.07); --focus:3px solid #1b75d0;
+}
+@media(max-width:1023px){:root{--pad:24px;--gap-item:24px}}
+@media(max-width:767px){:root{--pad:16px;--fs-h1:23px;--fs-h2:21px;--fs-title:26px;--fs-hero:27px;--fs-card:14px;--fs-card-price:17px;--fs-price:28px;--s7:32px;--s8:40px}}

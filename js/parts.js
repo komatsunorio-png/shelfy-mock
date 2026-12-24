@@ -1,0 +1,170 @@
+/* ===== 共通部品 =====
+   1種類につき1つの実装。画面ごとの違いは引数（variant など）で渡す。
+   行き先は必ず url() で作る。画面側で部品の中身を書き換えない。 */
+window.UI = (function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const yen = n => Number(n).toLocaleString('ja-JP');
+  const q = () => new URLSearchParams(location.search);
+
+  function url(page, params, hash) {
+    const u = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => { if (v !== '' && v != null && !(Array.isArray(v) && !v.length)) u.set(k, Array.isArray(v) ? v.join(',') : v); });
+    const s = u.toString();
+    return page + '.html' + (s ? '?' + s : '') + (hash ? '#' + hash : '');
+  }
+  // 戻り先として受け付けるのは、このモックの中の画面だけ
+  function safe(u) {
+    const m = /^([a-z-]+)\.html(\?[^#\s]*)?(#[\w-]+)?$/.exec(u || '');
+    return m && window.SCREEN_FILES.includes(m[1]) ? u : '';
+  }
+  function here() {
+    const p = q(); p.delete('from');
+    const s = p.toString();
+    return document.body.dataset.page + '.html' + (s ? '?' + s : '');
+  }
+
+  /* --- リンクとボタン：移動は a、画面内の操作は button --- */
+  function btn(o) {
+    const cls = 'c-btn c-btn--' + (o.variant || 'main') + (o.size ? ' c-btn--' + o.size : '') + (o.block ? ' c-btn--block' : '');
+    const data = Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+    const tid = o.testid ? ` data-testid="${o.testid}"` : '';
+    const label = `${o.icon ? icon(o.icon) : ''}<span>${esc(o.label)}</span>${o.arrow ? '<i aria-hidden="true">→</i>' : ''}`;
+    if (o.href && !o.disabled) return `<a class="${cls}" href="${esc(o.href)}"${o.blank ? ' target="_blank" rel="noopener"' : ''}${data}${tid}>${label}</a>`;
+    return `<button class="${cls}" type="${o.submit ? 'submit' : 'button'}"${o.action ? ` data-action="${o.action}"` : ''}${o.disabled ? ' disabled' : ''}${data}${tid}>${label}</button>`;
+  }
+  const link = (label, href, o = {}) => `<a class="c-link${o.cls ? ' ' + o.cls : ''}" href="${esc(href)}"${o.blank ? ' target="_blank" rel="noopener"' : ''}${o.testid ? ` data-testid="${o.testid}"` : ''}>${esc(label)}</a>`;
+  const act = (label, action, data = {}, cls = '') => `<button type="button" class="c-link ${cls}" data-action="${action}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${esc(label)}</button>`;
+
+  /* --- 商品 --- */
+  // 月額は単位を金額と一体にする（G案）。kind を渡すと「買い切り」も付ける
+  function price(p, size, kind) {
+    const body = p.billing === 'free' ? '<b class="c-price__free">無料</b>' : `<b class="c-price__n">${p.billing === 'month' ? '月額' : ''}¥${yen(p.price)}</b>${kind && p.billing === 'once' ? '<small>買い切り</small>' : ''}`;
+    return `<span class="c-price${size ? ' c-price--' + size : ''}">${body}</span>`;
+  }
+  const taxNote = p => p.billing === 'month' ? '税込　／　毎月のお支払い' : p.billing === 'free' ? '' : '税込　／　買い切り';
+  const icon = (k, cls) => `<span class="c-icon${cls ? ' ' + cls : ''}" aria-hidden="true">${ICON[k]}</span>`;
+  const mark = (id, size) => icon(DATA.sellers[id].icon, 'c-mark' + (size ? ' c-mark--' + size : ''));   // 販売者の印
+  // 商品写真（5:3）。plate を付けると左下に濃紺のタイトル面を重ねる
+  function cover(p, o = {}) {
+    if (!p.photo) return '<span class="c-cover c-cover--none"><span>画像なし</span></span>';
+    const d = (DATA.detail[p.id] || {}).plate || [p.cover, tag(p, 1)];
+    return `<span class="c-cover" aria-hidden="true"><img src="img/${p.photo}.jpg" alt="">${o.plate ? `<span class="c-plate"><small>${esc(DATA.sellers[p.seller].name)}　／　${DATA.formats[p.format]}</small><b>${d[0].split('/').map(esc).join('<br>')}</b><i>${esc(d[1])}</i></span>` : ''}</span>`;
+  }
+  const tag = (p, plain) => { const t = DATA.formats[p.format] + ' · ' + DATA.volume[p.format]; return plain ? t : `<span class="c-label">${t}</span>`; };
+  const rate = p => p.reviews ? `<span class="c-rate"><span aria-hidden="true">★ ${p.rate.toFixed(1)} (${yen(p.reviews)})</span><span class="u-sr">評価${p.rate.toFixed(1)}、レビュー${yen(p.reviews)}件</span></span>` : '<span class="c-rate c-rate--none">レビューなし</span>';
+  const productUrl = (p, from) => p.id === 'p20' ? url('offer') : url('product', { id: p.id, from });
+  // variant: card（棚・一覧）/ row（行の一覧）/ line（カートや確認の1行）/ pick（おすすめ教材）
+  function product(id, o = {}) {
+    const p = DATA.product(id), s = DATA.sellers[p.seller], v = o.variant || 'card';
+    if (v === 'card' || v === 'row') {
+      const key = 'item-' + (o.place || 'list') + '-' + p.id;
+      return `<article class="c-item c-item--${v}" data-testid="item-${p.id}">
+        <a class="c-item__a" id="${key}" data-remember href="${esc(productUrl(p, o.from === false ? '' : here() + '#' + key))}">
+          <span class="c-item__pic">${cover(p)}${o.rank ? `<span class="c-rank"><span class="u-sr">第</span>${o.rank}<span class="u-sr">位</span></span>` : ''}</span>
+          ${tag(p)}<span class="c-item__name" title="${esc(p.name)}">${esc(p.name)}</span></a>
+        <p class="c-item__by">${esc(s.name)}</p>
+        <p class="c-item__foot">${price(p, '', 1)}${rate(p)}</p>${o.extra || ''}
+      </article>`;
+    }
+    if (v === 'pick') return `<li class="c-pick"><span class="c-pick__pic">${cover(p)}</span>
+        <span class="c-pick__t">${link(p.name + ' ↗', url('product', { id }), { blank: true })}<small>${esc(s.name)}</small></span>
+        ${price(p, 's')}${o.add ? btn({ label: o.inCart ? '追加済み' : 'カートに追加', action: 'pick-add', data: { id }, variant: 'sub', size: 's', disabled: o.inCart }) : ''}</li>`;
+    return `<li class="c-line"><span class="c-line__pic">${cover(p)}</span>
+        <span class="c-line__t"><small>${DATA.formats[p.format]}</small>${link(p.name + (o.blank === false ? '' : ' ↗'), url('product', { id }), { blank: o.blank !== false, cls: 'c-line__name' })}
+        <small>${link(s.name, url('seller', { id: p.seller }), { blank: true })}</small>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>
+        ${price(p, 's')}${o.remove ? act('削除', 'cart-remove', { id }, 'c-line__del') : ''}</li>`;
+  }
+
+  /* --- 見出し（左に青い縦線。ランキングは橙）--- */
+  function head(t, o = {}) {
+    const g = 'h' + (o.level || 2), arrow = (d, n, c) => `<button type="button" class="c-arrow" data-action="shelf" data-dir="${d}" data-for="${o.arrows}" aria-label="${esc(t)}を${n}へ送る"><span>${c}</span></button>`;
+    return `<div class="c-head${o.accent ? ' c-head--' + o.accent : ''}"><div><${g} class="c-head__t">${esc(t)}${o.after || ''}</${g}>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}</div>${o.more || o.arrows ? `<div class="c-head__r">${o.more ? `<a class="c-more" href="${esc(o.more)}">すべて見る<span class="u-sr">（${esc(t)}）</span> ›</a>` : ''}${o.arrows ? arrow(-1, '前', '‹') + arrow(1, '次', '›') : ''}</div>` : ''}</div>`;
+  }
+  const title = (t, sub) => `<div class="c-title"><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
+
+  /* --- パンくず（階層）と、直前の一覧へ戻るリンク（閲覧経路）--- */
+  function crumbs(list) {
+    const from = safe(q().get('from'));
+    const back = from ? `<a class="c-back" data-testid="back" href="${esc(from)}">‹ 前の画面に戻る</a>` : '';
+    return `<div class="c-crumbs">${back}<nav aria-label="現在地"><ol>${list.map(([t, h]) => `<li>${h ? `<a href="${esc(h)}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}</li>`).join('')}</ol></nav></div>`;
+  }
+
+  /* --- 入力とお知らせ --- */
+  function field(o) {
+    const id = 'f-' + o.name, tag = o.required ? '<span class="c-tag c-tag--must">必須</span>' : (o.optional ? '<span class="c-tag">任意</span>' : '');
+    const attrs = `id="${id}" name="${o.name}"${o.required ? ' data-required aria-required="true"' : ''}${o.rule ? ` data-rule="${o.rule}"` : ''} aria-describedby="${id}-h ${id}-e"${o.auto ? ` autocomplete="${o.auto}"` : ''}${o.readonly ? ' readonly' : ''}`;
+    let ctl;
+    if (o.type === 'textarea') ctl = `<textarea ${attrs} rows="5" placeholder="${esc(o.ph || '')}">${esc(o.value || '')}</textarea>`;
+    else if (o.type === 'select') ctl = `<select ${attrs}${o.change ? ` data-change="${o.change}"` : ''}>${o.options.map(([v, t]) => `<option value="${esc(v)}"${v === o.value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    else ctl = `<input ${attrs} type="${o.type || 'text'}" placeholder="${esc(o.ph || '')}" value="${esc(o.value || '')}">`;
+    return `<div class="c-field"><label for="${id}">${esc(o.label)}${tag}</label>${ctl}<p class="c-field__h" id="${id}-h">${esc(o.hint || '')}</p><p class="c-field__e" id="${id}-e"></p></div>`;
+  }
+  const check = o => `<div class="c-field c-field--check"><label><input type="checkbox" id="f-${o.name}" name="${o.name}"${o.checked ? ' checked' : ''}${o.required ? ' data-required aria-required="true"' : ''}${o.change ? ` data-change="${o.change}"` : ''} aria-describedby="f-${o.name}-e"><span>${o.html || esc(o.label)}</span></label><p class="c-field__e" id="f-${o.name}-e"></p></div>`;
+  const alert = (kind, t, b, extra = '') => `<div class="c-alert c-alert--${kind}"${kind === 'error' ? ' role="alert" tabindex="-1"' : ''}><b>${esc(t)}</b>${b ? `<p>${esc(b)}</p>` : ''}${extra}</div>`;
+  // 要確認の印。製品の画面には出さず、確認用の帯と未確定事項の一覧に出す
+  window.TBD = []; const tbd = t => { if (!window.TBD.includes(t)) window.TBD.push(t); return ''; };
+  const empty = (t, b, btns = '') => `<div class="c-empty"><p class="c-empty__t">${esc(t)}</p>${b ? `<div>${b}</div>` : ''}<div class="c-btns">${btns}</div></div>`;
+
+  /* --- 表・折りたたみ・切り替え --- */
+  const dl = rows => `<dl class="c-dl">${rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+  const acc = (t, b, o = {}) => `<details class="c-acc"${o.open ? ' open' : ''}${o.id ? ` id="${o.id}"` : ''}><summary>${esc(t)}</summary><div>${b}</div></details>`;
+  const tabs = (list, label) => `<nav class="c-tabs" aria-label="${esc(label)}">${list.map(([t, h, on]) => `<a href="${esc(h)}"${on ? ' aria-current="true"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
+  const status = (t, kind) => `<span class="c-status c-status--${kind || 'plain'}">${esc(t)}</span>`;
+
+  /* --- 確認の窓（Esc・フォーカスの移動と復帰はブラウザ標準の dialog に任せる）--- */
+  const dialog = (id, t, body, foot, variant) => `<dialog class="c-dialog${variant ? ' c-dialog--' + variant : ''}" id="${id}" aria-labelledby="${id}-t"><div class="c-dialog__in"><div class="c-dialog__top"><h2 id="${id}-t">${esc(t)}</h2><button type="button" class="c-x" data-action="close" aria-label="閉じる">✕</button></div>${body}${foot ? `<div class="c-btns">${foot}</div>` : ''}</div></dialog>`;
+
+  /* --- 購入の段階 --- */
+  const stepper = (list, now) => `<ol class="c-steps" aria-label="購入の手順">${list.map((t, i) => `<li class="${i < now ? 'is-done' : i === now ? 'is-now' : ''}"${i === now ? ' aria-current="step"' : ''}><i>${i < now ? '✓' : i + 1}</i><span>${t}</span></li>`).join('')}</ol>`;
+  const STEPS = ['カート', 'ログイン・会員登録', 'お支払い', '購入完了'];
+
+  /* --- ヘッダー --- */
+  const NAV = [['特集', url('features'), 'features'], ['ランキング', url('list', { kind: 'rank' }), 'rank'], ['新着', url('list', { kind: 'new' }), 'new']]
+    .concat(Object.entries(DATA.cats).map(([k, c]) => [c.name, url('list', { cat: k }), k]));
+  function header(variant) {
+    const s = Store.get();
+    if (variant === 'checkout') return `<header class="c-hd c-hd--checkout"><div class="l-wrap"><a class="c-logo" href="top.html" aria-label="Shelfy トップ">${LOGO}</a><span class="c-hd__safe">安全な通信で送信しています</span></div></header>`;
+    const cur = q().get('kind') || q().get('cat') || (document.body.dataset.page === 'features' ? 'features' : '');
+    const me = s.user ? `<details class="c-acct"><summary data-testid="account">山田 太郎 さん</summary><div class="c-acct__m">
+        <p><b>山田 太郎 さん</b><small>会員番号 1234567</small></p>
+        <p class="c-acct__h">使い方を切り替える</p>
+        <ul><li><span>購入者<small>マイページ・購入した商品</small></span>${status('表示中', 'on')}</li>
+        <li><a href="${s.user === 'member' ? ph('sellerhome') : url('start-seller')}"><span>販売者<small>${s.user === 'member' ? '山田コンテンツ' : 'まだ始めていません'}</small></span>${s.user === 'member' ? '利用中 ›' : 'はじめる ›'}</a></li>
+        <li><a href="${url('start-affiliate')}"><span>アフィリエイター<small>まだ始めていません</small></span>はじめる ›</a></li></ul>
+        <ul>${[['マイページ', 'mypage'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']].map(([t, p]) => `<li><a href="${url(p)}">${t}</a></li>`).join('')}
+        <li><button type="button" data-action="logout">ログアウト</button></li></ul></div></details>`
+      : `<a href="${url('auth')}" data-testid="login">ログイン</a>`;
+    return `<p class="c-news"><a href="${url('news')}">お知らせ：年末年始のサポート休業について（12/29〜1/3）</a></p>
+    <header class="c-hd"><div class="l-wrap c-hd__main">
+      <button type="button" class="c-hd__menu" data-action="open" data-for="d-menu" aria-label="メニューを開く"><i></i><i></i><i></i></button>
+      <a class="c-logo" href="top.html" aria-label="Shelfy トップ">${LOGO}</a>
+      <form class="c-search" role="search" data-submit="search">${icon('search')}<input type="search" name="q" aria-label="商品を探す" placeholder="キーワード・販売者名・商品番号で探す" value="${esc(document.body.dataset.page === 'list' ? q().get('q') : '')}"><button type="submit">検索</button></form>
+      <div class="c-hd__me">${me}<a class="c-hd__my" href="${url('mypage')}">${icon('user-profile')}マイページ</a><a href="${url('cart')}" data-testid="cart">${icon('shopping-cart')}<span>カート (<span data-cart-count>${s.cart.length}</span>)</span></a></div></div>
+      <nav class="c-nav" aria-label="商品を探す"><div class="l-wrap">${NAV.map(([t, h, k]) => `<a href="${h}"${k === cur ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></nav></header>
+    ${dialog('d-menu', 'メニュー', `
+      <p class="c-menu__me">${s.user ? `<b>山田 太郎 さん</b>${link('マイページ', url('mypage'))}` : `<b>ログインしていません</b>${link('ログイン・会員登録', url('auth'))}`}</p>
+      ${[['探す', [['特集', url('features')], ['ランキング', url('list', { kind: 'rank' })], ['新着', url('list', { kind: 'new' })], ['カテゴリから探す', url('list')], ['レビューから探す', url('reviews')]]],
+        ['お知らせ・サポート', [['お知らせ', url('news')], ['困りごと・よくある質問', url('support')], ['お問い合わせ', url('contact')]]],
+        ['使い方を切り替える', [['販売者として使う', s.user === 'member' ? ph('sellerhome') : url('start-seller')], ['アフィリエイターとして使う', url('start-affiliate')]]]]
+        .map(([h, l]) => `<h3>${h}</h3><ul class="c-menu">${l.map(([t, u]) => `<li><a href="${u}">${t}</a></li>`).join('')}</ul>`).join('')}
+      ${s.user ? `<ul class="c-menu"><li><button type="button" data-action="logout">ログアウト</button></li></ul>` : ''}`, '', 'left')}`;
+  }
+
+  /* --- フッター --- */
+  const ph = k => url('placeholder', { k });
+  function footer(variant) {
+    if (variant === 'checkout') return `<footer class="c-ft c-ft--checkout"><div class="l-wrap">${[['よくある質問', url('support')], ['お問い合わせ', url('contact')], ['特定商取引法に基づく表記', ph('law')], ['利用規約', ph('terms')], ['個人情報の取り扱い', ph('privacy')]].map(([t, h]) => `<a href="${h}">${t}</a>`).join('')}</div></footer>`;
+    const cols = [
+      ['お買い物について', [['はじめての方へ', ph('guide')], ['よくある質問', url('support')], ['お問い合わせ', url('contact')], ['返金について', ph('refund')]]],
+      ['販売・アフィリエイトしたい方', [['商品を販売する', url('start-seller')], ['アフィリエイトで紹介する', url('start-affiliate')], ['販売者向けガイド', ph('sellerguide')]]],
+      ['Shelfyについて', [['運営会社', ph('company')], ['利用規約', ph('terms')], ['個人情報の取り扱い', ph('privacy')], ['特定商取引法に基づく表記', ph('law')]]]
+    ];
+    return `<footer class="c-ft"><div class="l-wrap">${cols.map(([h, l]) => `<div><h2>${h}</h2><ul>${l.map(([t, u]) => `<li><a href="${u}">${t}</a></li>`).join('')}</ul></div>`).join('')}<div class="c-ft__logo"><span class="c-logo">${LOGO}</span><small>© Shelfy</small></div></div></footer>`;
+  }
+
+  /* --- マイページの枠 --- */
+  const MY = [['購入した商品', 'mypage'], ['購入履歴・領収書', 'orders'], ['継続課金（月額）', 'subscriptions'], ['お気に入り', 'favorites'], ['特典・お知らせ', 'benefits'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
+  const mypage = (cur, body) => `<div class="l-wrap l-my"><aside class="c-my"><p class="c-my__me"><b>山田 太郎 さん</b><small>会員番号 1234567</small></p><nav aria-label="マイページ"><ul>${MY.map(([t, p]) => `<li><a href="${url(p)}"${p === cur ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}</ul></nav><button type="button" class="c-link" data-action="logout">ログアウト</button></aside><div class="l-my__main">${body}</div></div>`;
+
+  return { esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, stepper, STEPS, header, footer, mypage, ph };
+})();
