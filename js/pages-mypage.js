@@ -9,8 +9,8 @@
   P.mypage = { title: '購入した商品', guard: 'login', render() {
     const kinds = { '': 'すべて', mv: '動画・会員用ページ', pa: 'PDF・音声', sub: '継続課金' }, k = kinds[q().get('kind')] ? q().get('kind') : '', w = q().get('q') || '';
     const inKind = f => !k || (k === 'mv' && ['video', 'member'].includes(f)) || (k === 'pa' && ['pdf', 'audio'].includes(f)) || k === f;
-    const lib = Store.library(), l = lib.filter(x => inKind(DATA.product(x.id).format)), wait = Store.allOrders().find(o => o.status === 'wait'), seller = Store.get().user === 'member', les = Store.get().lesson;
-    const roles = `<div class="p-roles"><span>あなたの使い方</span><ul><li>購入者 ${status('表示中', 'on')}</li><li>販売者 ${seller ? status('利用中') + link('画面へ', ph('sellerhome')) : status('未開始') + link('はじめる', url('start-seller'))}</li><li>アフィリエイター ${status('未開始')}${link('はじめる', url('start-affiliate'))}</li></ul></div>`;
+    const lib = Store.library(), l = lib.filter(x => inKind(DATA.product(x.id).format)), wait = Store.allOrders().find(o => o.status === 'wait'), seller = Store.isSeller(), les = Store.get().lesson;
+    const roles = `<div class="p-roles"><span>あなたの使い方</span><ul><li>購入者 ${status('表示中', 'on')}</li><li>販売者 ${seller ? status('利用中') + link('画面へ', url('s-home')) : status('未開始') + link('はじめる', url('start-seller'))}</li><li>アフィリエイター ${status('未開始')}${link('はじめる', url('start-affiliate'))}</li></ul></div>`;
     if (!lib.length) return mypage('mypage', `<h1>購入した商品</h1>${roles}${empty('まだ購入した商品はありません', '<p>インフォトップで購入した商品は、インフォトップのマイページで受け取れます</p>', btn({ label: '商品を探す', href: url('list') }))}`);
     const row = x => {
       const p = DATA.product(x.id), o = x.order, waiting = o.status === 'wait', month = p.format === 'sub';

@@ -15,6 +15,8 @@ window.Store = (function () {
     sub: { p07: 'active', p21: 'ended' },
     lesson: {},                 // 受け取り画面の「続きから」
     receipt: {},                // 注文ごとの宛名と発行回数
+    seller: false,              // このモックで販売をはじめたか（会員は、はじめから販売者）
+    sel: {}, selNew: {},        // 販売者の操作の記録（会員／はじめたばかりの人）
     fail: ''                    // '' / 'net'=通信失敗 / 'login'=ログイン失敗 / 'card'=カードが使えない
   });
   let mem = null;
@@ -31,6 +33,13 @@ window.Store = (function () {
   function reset() { mem = first(); try { localStorage.removeItem(KEY); } catch (e) {} return mem; }
   // 別ウィンドウや「戻る」で復元されたページでも最新の状態を使う
   window.addEventListener('storage', e => { if (e.key === KEY) mem = null; });
+
+  // 販売者：操作の記録は人ごとに分ける
+  const isSeller = () => get().user === 'member' || (get().user === 'new' && get().seller);
+  const selKey = () => (get().user === 'new' ? 'selNew' : 'sel');
+  const sel = patch => { if (patch) set({ [selKey()]: Object.assign({}, get()[selKey()], patch) }); return get()[selKey()]; };
+  // 購入者の画面に反映する販売の状態：'' = 販売中 / 'stop' = 販売停止 / 'hide' = 非公開
+  function saleState(id) { const x = (get().sel.items || {})[id], s = x && x.status ? x.status : id === 'p16' ? 'stop' : ''; return s === 'stop' || s === 'hide' ? s : ''; }
 
   // 利用者の切り替え。登録したばかりの人は、お気に入りも契約もない状態から始まる
   function become(user) {
@@ -71,6 +80,9 @@ window.Store = (function () {
   function prepare(as, seed) {
     if (as === 'guest') set({ user: null, pending: false, registered: false });
     if (as === 'member' || as === 'new') become(as);
+    if (as === 'new') set({ seller: false });
+    if (as === 'newseller') { become('new'); set({ seller: true, selNew: {} }); }
+    if (seed === 'shop') set({ sel: {} });
     if (seed === 'zero') set({ orders: [], cart: [], checkout: null });
     if (seed === 'cart') set({ cart: ['p01', 'p02'], checkout: null });
     if (seed === 'checkout') set({ cart: ['p01', 'p02'], checkout: { src: 'cart', items: ['p01', 'p02'], method: 'card', agree: false } });
@@ -81,5 +93,5 @@ window.Store = (function () {
     }
     if (seed === 'active' || seed === 'stopping') set({ sub: { p07: seed, p21: 'ended' } });
   }
-  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become };
+  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become, isSeller, sel, saleState };
 })();

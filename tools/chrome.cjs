@@ -11,11 +11,11 @@ exports.open = async function () {
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => { ws.onopen = r; });
   let id = 0; const wait = {}, errors = []; let loads = [];
   ws.onmessage = m => { const d = JSON.parse(m.data);
-    if (d.id) { wait[d.id](d); delete wait[d.id]; }
+    if (d.id && wait[d.id]) { wait[d.id](d); delete wait[d.id]; }
     if (d.method === 'Page.loadEventFired') { loads.forEach(f => f()); loads = []; }
     if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 300) || d.params.exceptionDetails.text);
     if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errors.push(d.params.entry.text + ' ' + (d.params.entry.url || '')); };
-  const send = (method, params = {}) => new Promise((r, j) => { const n = ++id; wait[n] = d => d.error ? j(new Error(method + ' ' + d.error.message)) : r(d.result); ws.send(JSON.stringify({ id: n, method, params })); });
+  const send = (method, params = {}) => new Promise((r, j) => { const n = ++id; const t = setTimeout(() => { delete wait[n]; j(new Error('Chromeの返事がない：' + method + ' ' + JSON.stringify(params).slice(0, 160))); }, 20000); wait[n] = d => { clearTimeout(t); d.error ? j(new Error(method + ' ' + d.error.message)) : r(d.result); }; ws.send(JSON.stringify({ id: n, method, params })); });
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 読み込みの合図だけに頼らず、画面が組み上がるまで待つ（ほかの処理と重なって遅いときのため）
@@ -34,7 +34,7 @@ exports.open = async function () {
   const type = async (s, t) => { await ev(`${q(s)}.focus();${q(s)}.select&&${q(s)}.select()`); await send('Input.insertText', { text: t }); };
   const key = async (k, code, shift) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code, modifiers: shift ? 8 : 0, ...(k === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }); await sleep(60); };
   return { click, until, at, type, key, send, ev, errors, sleep, loaded,
-    go: async u => { const l = loaded(); await send('Page.navigate', { url: u }); await l; await ready(); await sleep(40); },
+    go: async u => { const l = loaded(); /* すぐ別の画面へ移すページでは返事が失われることがあるので、読み込みの完了で待つ */ send('Page.navigate', { url: u }).catch(() => {}); await l; await ready(); await sleep(40); },
     reload: async () => { const l = loaded(); await send('Page.reload'); await l; await ready(); await sleep(40); },
     size: (w, h = 900) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 }),
     shot: async (f, full) => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!full, ...(full ? { clip: { ...(await send('Page.getLayoutMetrics')).cssContentSize, scale: full } } : {}) }); fs.writeFileSync(f, Buffer.from(r.data, 'base64')); },

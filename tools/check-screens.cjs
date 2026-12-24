@@ -25,7 +25,7 @@ if (part < 0) {
       badC:[...document.querySelectorAll('#app [data-change]')].filter(f=>!HANDLERS.CHG[f.dataset.change]).length,
       ids:(()=>{const m={};document.querySelectorAll('#app [id]').forEach(e=>m[e.id]=(m[e.id]||0)+1);return Object.keys(m).filter(k=>m[k]>1)})(),
       noname:[...A,...B].filter(e=>vis(e)&&!(e.textContent.trim()||e.getAttribute('aria-label'))).length,
-      noLabel:[...document.querySelectorAll('#app input,#app select,#app textarea')].filter(e=>!(e.labels&&e.labels.length)&&!e.getAttribute('aria-label')).length,
+      noLabel:[...document.querySelectorAll('#app input:not([type=hidden]),#app select,#app textarea')].filter(e=>!(e.labels&&e.labels.length)&&!e.getAttribute('aria-label')).length,
       hs:[...document.querySelectorAll('main h1,main h2,main h3')].filter(vis).map(h=>+h.tagName[1]),
       text:/undefined|NaN|\\[object/.test(document.querySelector('#app').innerText),
       cta:[...document.querySelectorAll('main a[href],main button')].filter(e=>vis(e)).map(e=>[(e.textContent.trim()||e.getAttribute('aria-label')).replace(/\\s+/g,' ').slice(0,40),e.tagName==='A'?e.getAttribute('href'):e.type==='submit'?'送信:'+e.form.dataset.submit:e.disabled?'押せない':'操作:'+e.dataset.action])}})()`);

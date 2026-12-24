@@ -1,0 +1,174 @@
+/* ===== 販売者のデータと計算 =====
+   すべて架空の見本。画面の合計は、ここの注文から数える。
+   操作の記録は Store.sel()（人ごと）に持ち、見本に重ねて使う。 */
+window.SEL = (function () {
+  const FEE = 0.12;                       // Shelfyの手数料（仮。OPEN-21）
+  const fresh = () => Store.get().user === 'new';
+  const num = v => { const t = String(v == null ? '' : v).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，円%％\s]/g, ''); return t === '' ? NaN : Number(t); };
+  const esc = UI.esc, yen = UI.yen;
+  const minus = n => '− ¥' + yen(Math.abs(n));
+
+  /* --- 商品 --- */
+  const KIND = { video: ['動画講座', '動画を見て学ぶ'], file: ['PDF・音声', 'ファイルで届ける'], member: ['会員用ページ', '順番に見て・読んで学ぶ'] };
+  const BILL = { once: ['1回払い', '一度買えばずっと使える'], month: ['継続課金（月額）', '毎月自動でお支払い'], split: ['分割払い', '2〜24回に分けて毎月お支払い'] };
+  const STAT = { on: ['販売中', 'on'], stop: ['販売停止中', 'off'], hide: ['非公開', 'off'], fix: ['修正のお願い', 'wait'], review: ['審査中', 'plain'], draft: ['下書き', 'plain'] };
+  const WHO = { all: '誰でも紹介できる', buyer: '購入した人だけ', pick: '特別報酬を設定した人だけ', none: '紹介を受け付けない' };
+  const page = (a, b, c) => `<h3>こんな方におすすめ</h3><p>${a}</p><figure data-img="${b}" data-size="l" data-alt="教材の画面"></figure><h3>この商品で身につくこと</h3><p>${c}</p>`;
+  const blank = { name: '', cat: '', kind: 'video', catch: '', thumb: '', bill: 'once', price: '', first: '', trial: '', minm: '', endn: '', times: '3', card: true, bank: false, aff: true, who: 'all', rate: '30', tier: '2', ups: [], refund: '', deliver: 'member', files: [], msg: '', body: '' };
+  const full = Object.assign({}, blank, { refund: '購入から14日以内・視聴30%未満なら返金', msg: 'ご購入ありがとうございます。まずは第1章からご覧ください。', files: [['第1章 はじめに.mp4', '120MB'], ['第2章 見出しの作り方.mp4', '98MB'], ['ワークシート.pdf', '4MB']] });
+  const pdf = { kind: 'file', deliver: 'dl', refund: '購入から14日以内・未ダウンロードなら返金', files: [['本編.pdf', '12MB']] };
+  const mine = [
+    ['p01', '12345', 'on', { rate: '30', ups: [['10', '5']], body: page('商品ページや広告の文章を書いているが、なかなか申し込みにつながらない方へ。', 'desk', '見出しの作り方から、申し込みの一文までを順番に学びます。誰でも必ず月10万円を目指せます。通常価格 ¥29,800のところ、いまは特別価格です。') + '<figure data-video="https://www.youtube.com/watch?v=sample"></figure>' }],
+    ['p27', '12388', 'on', { rate: '20', who: 'buyer' }],
+    ['p28', '12402', 'on', { rate: '25' }],
+    ['p16', '12371', 'stop', { rate: '25' }],
+    ['m1', '12455', 'fix', { name: '売れる文章の書き方講座 第2弾', cat: 'biz', kind: 'video', price: '19800', thumb: 'hand', rate: '30', refund: '', catch: '1作目のあとに、型を使いこなすための実践編です。', body: page('1作目を終えて、次は自分の商品で成果を出したい方へ。', 'laptop', '誰でも必ず月100万円を売り上げられる型を学びます。') }],
+    ['m2', '12460', 'review', { name: 'セールスレター100本ノック', cat: 'biz', price: '9800', thumb: 'desk', rate: '30', catch: '書いて覚える、100回分の練習問題です。', body: page('書く量を増やして、型を身につけたい方へ。', 'desk', '1日1本、15分で進める練習問題です。') }],
+    ['m3', '12463', 'draft', { saved: '12/10', thumb: '', files: [], refund: '', msg: '', body: '' }],
+    ['m4', '12461', 'draft', { saved: '12/08', name: '質問に答える 文章術', cat: 'biz', thumb: '', files: [], refund: '', msg: '', body: '' }],
+    ['p17', '12365', 'on', {}], ['p18', '12377', 'on', {}], ['p12', '12352', 'on', {}], ['p13', '12360', 'on', {}], ['p19', '12391', 'on', {}], ['p29', '12349', 'on', {}], ['p30', '12333', 'on', {}], ['p31', '12327', 'on', {}]
+  ].map(([id, no, status, x]) => {
+    const p = DATA.product(id), k = p ? { video: 'video', pdf: 'file', audio: 'file', member: 'member', sub: 'member' }[p.format] : x.kind || 'file';
+    return Object.assign({ id, no, status }, full, k === 'file' ? pdf : { kind: k }, p ? { name: p.name, cat: p.cat, catch: p.lead, thumb: p.photo, price: String(p.price), bill: p.billing === 'month' ? 'month' : 'once', body: page('はじめて取り組む方へ。', 'desk', p.lead) } : {}, x);
+  });
+  // edit を渡すと、公開中の商品の「直している途中の内容」も重ねる
+  function item(id, edit) {
+    const o = (Store.sel().items || {})[id], b = fresh() ? null : mine.find(x => x.id === id);
+    if ((!b && !o) || (o && o.gone)) return null;
+    const m = Object.assign({ id }, b ? {} : blank, b, o); if (edit && m.edit) Object.assign(m, m.edit);
+    return m;
+  }
+  const items = () => Object.keys(Store.sel().items || {}).filter(k => k[0] === 'n').reverse().concat(fresh() ? [] : mine.map(x => x.id)).map(id => item(id)).filter(Boolean);
+  const patch = (id, p) => { const a = Object.assign({}, Store.sel().items); a[id] = Object.assign({}, a[id], p); Store.sel({ items: a }); };
+  const live = i => i.status === 'on' || i.status === 'stop' || i.status === 'hide';
+  function save(cur) {                    // 公開中の商品は、承認されるまで今の内容で売り続ける
+    const f = {}; Object.keys(blank).forEach(k => { f[k] = cur[k]; });
+    let id = cur.id;
+    if (!id) { const n = (Store.sel().n || 0) + 1; id = 'n' + n; Store.sel({ n }); patch(id, { no: String(12470 + n), status: 'draft' }); }
+    const old = item(id);
+    if (live(old)) patch(id, { edit: f, rev: old.rev === 'review' ? 'review' : 'draft' }); else patch(id, Object.assign({ saved: '12/17' }, f));
+    return id;
+  }
+  function submit(id) { const i = item(id); patch(id, live(i) ? { rev: 'review', at: '12/17' } : { status: 'review', at: '12/17' }); }
+  const typeName = i => i.bill === 'month' ? '継続課金' : i.kind === 'video' ? '動画講座' : i.kind === 'member' ? '会員用ページ' : 'PDF';
+  const priceText = i => i.price && num(i.price) ? (i.bill === 'month' ? '月額 ' : '') + '¥' + yen(num(i.price)) : '—';
+  const nameOf = i => i.name || '（タイトル未入力）';
+  const thumb = i => i.thumb ? `<img src="img/${i.thumb}.jpg" alt="">` : '<span>画像なし</span>';
+
+  // 1件売れたときの内訳
+  function calc(i, rate) {
+    const p = num(i.price) || 0, r = rate == null ? num(i.rate) || 0 : rate, t = i.tier === '' ? 2 : num(i.tier) || 0;
+    const fee = Math.round(p * FEE), aff = Math.round(p * r / 100), tier = Math.round(p * t / 100);
+    return { p, r, t, fee, aff, tier, direct: p - fee, via: p - fee - aff - tier };
+  }
+  function split(i) { const n = Math.max(2, Math.min(24, num(i.times) || 2)), p = num(i.price) || 0, e = Math.floor(p / n); return { n, first: p - e * (n - 1), rest: e }; }
+
+  // 審査の前に確かめること（入力のたびに数え直す）
+  const NGW = /必ず|誰でも|絶対に|通常価格/;
+  const plain = i => (i.name + i.catch + i.body).replace(/<[^>]*>/g, '');
+  const steps = {
+    basic: i => !!(i.name && i.cat && i.thumb), price: i => num(i.price) >= 100 && num(i.price) <= 500000 && !!i.refund && (!i.aff || num(i.rate) <= 50),
+    deliver: i => i.files.length > 0, page: i => !!i.body.replace(/<(?!figure)[^>]*>/g, '').trim()
+  };
+  const checks = i => [[num(i.price) > 0, '価格と受け取り見込みが入っている'], [!!i.refund, '返金の条件が書かれている'], [!!plain(i).trim() && !NGW.test(plain(i)), '誇大な表現（「必ず稼げる」など）がない'], [lawDone(), '特商法の情報を登録済み（全商品で共通）']];
+
+  /* --- はじめたばかりの人の手続き --- */
+  const lawDone = () => !fresh() || !!Store.sel().law;
+  const idDone = () => !fresh() || !!Store.sel().idn;
+
+  /* --- 審査で直すところ --- */
+  const ISSUES = {
+    m1: [['商品ページ　見出し：「誰でも必ず月100万円」', '成果を約束する表現は使えません。「受講者の例」など根拠と一緒に書いてください。', 'page', i => !/必ず/.test(plain(i))], ['価格・売り方：返金の条件が未記入', 'この商品の返金の条件を入力してください（商品ごとに決める項目です）。', 'price', i => !!i.refund]],
+    p01: [['商品ページ 2段落目「誰でも必ず月10万円」', '成果を約束する表現は使えません', 'page', i => !/必ず/.test(plain(i)), '「受講者の例：○○さんは3か月で月10万円（個人の結果です）」のように書き換え'], ['価格の表示「通常価格 ¥29,800」', '通常価格で売った実績が確認できません', 'page', i => !/通常価格/.test(plain(i)), '実績がない場合は「通常価格」を消してください']]
+  };
+  const pubFix = () => { const i = !fresh() && item('p01'); return !!i && i.rev !== 'review'; };
+  const fixes = () => items().filter(i => i.status === 'fix');
+
+  /* --- 注文 --- */
+  const AFF = {
+    a1: { name: 'ブログ研究所', since: '2026/12/01', click: { p01: 1592, p27: 96 }, before: { p01: 3 } },
+    a2: { name: '副業ラボ', since: '2026/12/03', click: { p01: 640 }, before: {} },
+    a3: { name: '暮らしの学び帖', since: '2026/12/06', click: { p01: 188 }, before: {} },
+    a4: { name: '文章部', since: '2026/12/08', click: { p27: 71 }, before: {} }
+  };
+  const NAMES = ['高橋 美咲', '伊藤 誠', '渡辺 直子', '中村 亮', '小林 由美', '加藤 大輔', '吉田 恵', '山本 翔', '佐々木 薫', '松本 理恵', '井上 健太', '木村 沙織', '林 拓也', '清水 真理', '森 修', '池田 舞'];
+  const mail = n => 'user' + (NAMES.indexOf(n) + 11) + '@example.com';
+  const O = (date, time, no, p, who, status, aff) => ({ id: 'SH-2026' + date.replace('/', '') + '-' + no, ym: '2026/' + date, date, time, p, who, status, aff: aff || '', price: DATA.product(p).price, pay: status === 'wait' || status === 'cancel' ? '銀行振込' : 'クレジットカード' });
+  function make(month, spec, last) {      // 決めた件数から、毎回同じ並びの注文を作る
+    const pool = spec.flatMap(([p, n, a]) => Array(n).fill([p, a])), out = [], N = pool.length;
+    pool.map((x, i) => [x, (i * 17 + 5) % N * N + i]).sort((a, b) => a[1] - b[1]).forEach(([[p, a]], i) => {
+      const d = String(last - Math.floor(i * last / N)).padStart(2, '0');
+      out.push(O(month + '/' + d, String(17 - i * 5 % 10).padStart(2, '0') + ':' + String(i * 13 % 60).padStart(2, '0'), String(412 - i * 7).padStart(6, '0'), p, NAMES[i % NAMES.length], 'paid', a));
+    });
+    return out;
+  }
+  const byDate = l => l.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const dec = byDate([
+    O('12/17', '14:02', '000123', 'p01', '山田 太郎', 'paid'), O('12/17', '10:41', '000098', 'p01', '佐藤 花子', 'paid', 'a1'), O('12/16', '22:15', '000201', 'p27', '鈴木 一郎', 'wait'), O('12/16', '18:03', '000187', 'p28', '高橋 美咲', 'paid'),
+    O('12/14', '20:30', '000071', 'p01', '松本 理恵', 'wait'), O('12/12', '09:30', '000044', 'p01', '田中 健', 'refund')
+  ].concat(make('12', [['p01', 5, 'a1'], ['p01', 4, 'a2'], ['p01', 1, 'a3'], ['p01', 11], ['p27', 2, 'a1'], ['p27', 1, 'a4'], ['p27', 5], ['p18', 2], ['p17', 2]], 16)));
+  const MONTHS = {
+    '2026-11': { t: '2026年11月', pay: '2027/01/25', state: '予定', sales: 418600, fee: 48780, aff: 42180, refund: 14800, spec: [['p01', 6, 'a1'], ['p01', 2, 'a2'], ['p01', 18], ['p28', 2], ['p27', 5, 'a1'], ['p27', 3]] },
+    '2026-10': { t: '2026年10月', pay: '2026/12/25', state: '予定', sales: 392100, fee: 47052, aff: 51788, refund: 0, spec: [['p01', 6, 'a2'], ['p01', 9], ['p18', 3], ['p28', 3], ['p27', 5, 'a4'], ['p27', 7]] },
+    '2026-09': { t: '2026年9月', pay: '2026/11/25', state: '支払い済み', sales: 355400, fee: 42648, aff: 47652, refund: 0, spec: [['p01', 8, 'a2'], ['p01', 14], ['p27', 5, 'a4'], ['p27', 5]] }
+  };
+  Object.values(MONTHS).forEach(m => { m.paid = m.sales - m.fee - m.aff - m.refund; });
+  const orders = () => fresh() ? [] : dec;
+  const monthOrders = k => byDate(make(k.slice(5), MONTHS[k].spec, 30));
+  const cancelled = [O('12/08', '11:20', '000032', 'p13', '井上 健太', 'cancel')];
+  const waiting = () => orders().filter(o => o.status === 'wait');
+  const order = id => orders().concat(fresh() ? [] : cancelled).find(o => o.id === id) || null;
+  const OST = { paid: ['支払い済み', 'on'], wait: ['入金待ち', 'wait'], refund: ['返金済み', 'off'], cancel: ['取り消し済み', 'off'] };
+  const affPay = o => o.aff ? Math.round(o.price * num((mine.find(m => m.id === o.p) || {}).rate || 0) / 100) : 0;
+  const net = o => o.status === 'refund' ? -o.price : o.price - Math.round(o.price * FEE) - affPay(o);
+  const good = l => l.filter(o => o.status === 'paid' || o.status === 'wait');
+  const sum = (l, f) => l.reduce((a, o) => a + (f ? f(o) : o.price), 0);
+  const add = (day, n) => { const d = new Date(day.replace(/\//g, '-') + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); };
+  const days = (a, b) => Math.round((new Date(b.replace(/\//g, '-') + 'T00:00:00') - new Date(a.replace(/\//g, '-') + 'T00:00:00')) / 864e5);
+  // 受取期限：支払いの確認から14日。延ばした日があればそれを使う
+  const limit = o => { const e = (Store.sel().ext || {})[o.id]; return { day: e ? e.day : add(o.ym, 14), n: e ? e.n : 0 }; };
+
+  /* --- アフィリエイター --- */
+  const affs = () => fresh() ? [] : Object.keys(AFF).map(id => {
+    const l = good(orders()).filter(o => o.aff === id), ps = [...new Set(l.map(o => o.p))];
+    return Object.assign({ id, n: l.length, sales: sum(l), pay: sum(l, affPay), by: ps.map(p => ({ p, l: l.filter(o => o.p === p) })) }, AFF[id]);
+  });
+  const special = (a, p) => (Store.sel().spec || {})[a + '-' + p] || null;
+
+  /* --- メッセージ --- */
+  const MSG = [
+    { id: 'g1', from: 'buyer', who: '山田 太郎', t: '2章の例文の使い方について', p: 'p01', day: '12/17', order: 'SH-20261217-000123', open: true, l: [['you', '12/17 15:05', '2章の3本目の例文を、自分の商品に当てはめるときのコツはありますか。'], ['me', '12/17 15:40', 'ご質問ありがとうございます。添付のPDFに、業種ごとの書き換え例をまとめました。', '書き換え例.pdf'], ['you', '12/17 16:20', 'ありがとうございます。3章の例文も同じ考え方でよいですか。']] },
+    { id: 'g2', from: 'buyer', who: '佐藤 花子', t: 'テンプレートの使い方', p: 'p27', day: '12/16', open: true, l: [['you', '12/16 11:12', 'テンプレートの3番は、ブログの見出しにも使えますか。']] },
+    { id: 'g3', from: 'buyer', who: '鈴木 一郎', t: '質問会の日程について', p: 'p01', day: '12/15', l: [['you', '12/15 09:20', '次の質問会はいつですか。'], ['me', '12/15 13:02', '12月20日の20時からです。「特典・お知らせ」にもご案内を出します。']] },
+    { id: 'g4', from: 'buyer', who: '高橋 実', t: '初心者でも使えますか', p: 'p19', day: '12/14', pre: true, l: [['you', '12/14 18:44', '文章を書いたことがほとんどないのですが、ついていけますか。'], ['me', '12/14 20:10', 'はい。最初の2週間は、短い文を書くところから始めます。']] },
+    { id: 'g5', from: 'aff', who: 'ブログ研究所', t: '紹介用の画像について', p: 'p01', day: '12/11', l: [['you', '12/11 10:03', '縦長の画像があると助かります。'], ['me', '12/11 12:30', '来週までに用意します。']] },
+    { id: 'g6', from: 'aff', who: '副業ラボ', t: '紹介文の確認のお願い', p: 'p01', day: '12/09', l: [['you', '12/09 17:25', '紹介文に受講者の声を引用してもよいですか。'], ['me', '12/09 18:00', 'はい、商品ページにある声はお使いいただけます。']] }
+  ];
+  const messages = () => fresh() ? [] : MSG.map(m => { const r = (Store.sel().reply || {})[m.id]; return Object.assign({}, m, r ? { open: false, l: m.l.concat(r) } : {}); });
+  const unread = () => messages().filter(m => m.open);
+
+  return { FEE, fresh, num, yen, minus, esc, KIND, BILL, STAT, WHO, OST, ISSUES, AFF, MONTHS, NGW, blank, item, items, patch, live, save, submit, typeName, priceText, nameOf, thumb, calc, split, steps, checks, plain, lawDone, idDone, pubFix, fixes, orders, monthOrders, cancelled, waiting, order, affPay, net, good, sum, add, days, limit, affs, special, messages, unread, mail };
+})();
+
+/* --- 販売者の画面だけの部品 --- */
+window.SUI = (function () {
+  const { esc } = UI;
+  // 表。せまい画面では1行が1枚のカードになる。cls 'n' は右寄せの数字
+  const table = (cols, rows, label) => `<div class="s-tbl"><table class="c-table s-table"${label ? ` aria-label="${esc(label)}"` : ''}><thead><tr>${cols.map(([t, c]) => `<th${c ? ` class="${c}"` : ''}>${t || '<span class="u-sr">操作</span>'}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => `<td data-l="${cols[i][0]}"${cols[i][1] ? ` class="${cols[i][1]}"` : ''}><span>${v}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const top = (t, sub, btns) => `<div class="s-top"><div><h1>${esc(t)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${btns ? `<div class="c-btns">${btns}</div>` : ''}</div>`;
+  const up = (t, h) => `<p class="s-up"><a class="c-back" href="${h}">‹ ${esc(t)}</a></p>`;
+  const stats = l => `<ul class="s-stats">${l.map(([t, v, s]) => `<li><span>${t}</span><b>${v}</b><small>${s || ''}</small></li>`).join('')}</ul>`;
+  const bill = (rows, cls) => `<dl class="s-bill${cls ? ' ' + cls : ''}">${rows.map(([a, b, on]) => `<div${on ? ' class="is-on"' : ''}><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+  const box = (t, body, o = {}) => `<section class="c-box${o.cls ? ' ' + o.cls : ''}"${o.id ? ` id="${o.id}"` : ''}>${t ? `<div class="s-box__h"><h2>${t}</h2>${o.side || ''}</div>` : ''}${body}</section>`;
+  const note = (t, l) => `<section class="c-box c-box--in s-note"><h2>${t}</h2><ul class="c-dots">${l.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
+  // 選択肢の札（ラジオボタン）
+  const choice = (name, legend, list, cur, cls) => `<fieldset class="s-choice${cls ? ' ' + cls : ''}"><legend>${legend}</legend><div>${list.map(([v, t, s]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span></label>`).join('')}</div></fieldset>`;
+  // 絞り込みの1行。送ると条件をURLに残す
+  const filter = (page, body) => `<form class="s-filter" data-submit="s-filter" data-page="${page}" novalidate>${body}<button class="c-btn c-btn--sub c-btn--s" type="submit"><span>探す</span></button></form>`;
+  const sel = (name, label, list, cur) => `<label class="s-f"><span>${label}</span><select name="${name}" data-nofill>${list.map(([v, t]) => `<option value="${esc(v)}"${v === (cur || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+  const inp = (name, label, cur, ph, cls) => `<label class="s-f${cls ? ' ' + cls : ''}"><span>${label}</span><input type="search" name="${name}" value="${esc(cur || '')}" placeholder="${esc(ph || '')}"></label>`;
+  const pager = (page, q, n, per, p) => { const m = Math.ceil(n / per); if (m < 2) return ''; const u = i => UI.url(page, Object.assign({}, q, { p: i > 1 ? i : '' })); return `<nav class="c-pager" aria-label="ページ">${p > 1 ? `<a href="${esc(u(p - 1))}">‹ 前へ</a>` : ''}${Array.from({ length: m }, (_, i) => `<a href="${esc(u(i + 1))}"${i + 1 === p ? ' aria-current="page"' : ''}>${i + 1}</a>`).join('')}${p < m ? `<a href="${esc(u(p + 1))}">次へ ›</a>` : ''}</nav>`; };
+  // 自動報酬UPの段
+  const ups = (l, price, base, wide) => `<div class="s-ups">${l.map(([n, p], i) => { const r = (SEL.num(base) || 0) + (SEL.num(p) || 0); return `<p><input type="text" inputmode="numeric" name="un${i}" value="${esc(n)}" aria-label="${i + 1}段目の件数" data-nofill>件売れたら、次の注文から<input type="text" inputmode="numeric" name="up${i}" value="${esc(p)}" aria-label="${i + 1}段目の上げ幅（%）" data-nofill>%アップ${wide ? `<small data-up="${i}">（${r}%・¥${UI.yen(Math.round((SEL.num(price) || 0) * r / 100))}）</small>` : ''}${UI.act('外す', 's-up-del', { i })}</p>`; }).join('')}${l.length < 3 ? UI.act('＋ 段を足す（3段まで）', 's-up-add') : ''}</div>`;
+  return { table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, ups };
+})();

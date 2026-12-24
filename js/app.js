@@ -10,7 +10,9 @@
     Store.prepare(u0.get('as'), u0.get('seed')); u0.delete('as'); u0.delete('seed');
     history.replaceState(null, '', location.pathname.split('/').pop() + (u0.toString() ? '?' + u0 : '') + location.hash);
   }
-  // 2. ログインが必要な画面
+  // 2. ログインが必要な画面（販売者の画面は、販売をはじめた人だけ）
+  if (page.guard === 'seller' && Store.get().user && !Store.isSeller()) { location.replace(url('start-seller')); return; }
+  if (page.guard === 'seller') page.guard = 'login';
   if (page.guard && !Store.get().user && !(page.guard === 'auth' && !Store.get().checkout)) {
     location.replace(url(page.guard, { next: here() })); return;
   }
@@ -26,7 +28,7 @@
     window.TBD.length = 0; document.title = page.title + '｜Shelfy（仮称）モック';
     const sh = page.shell || 'normal';
     $('#app').className = 'app app--' + sh;
-    $('#app').innerHTML = `<a class="c-skip" href="#main">本文へ</a>${sh === 'bare' ? '' : header(sh)}<main id="main" tabindex="-1" class="p-page p-page--${name}"><div id="alert"></div>${page.render()}</main>${sh === 'bare' ? '' : footer(sh)}<div id="toast" role="status" aria-live="polite"></div>`;
+    $('#app').innerHTML = `<a class="c-skip" href="#main">本文へ</a>${sh === 'bare' ? '' : sh === 'preview' ? page.top() : header(sh)}<main id="main" tabindex="-1" class="p-page p-page--${name}">${sh === 'seller' ? UI.seller('<div id="alert"></div>' + page.render()) : '<div id="alert"></div>' + page.render()}</main>${sh === 'bare' || sh === 'preview' ? '' : footer(sh)}<div id="toast" role="status" aria-live="polite"></div>`;
     if (page.after) page.after();
     $$('.l-shelf').forEach(ends);
     CheckBar.render(name);
@@ -71,12 +73,15 @@
   function test(el) {
     const v = el.type === 'checkbox' ? el.checked : el.value.trim(), r = RULE[el.dataset.rule];
     if ('required' in el.dataset && !v) return el.type === 'checkbox' ? '同意のチェックを入れてください' : el.tagName === 'SELECT' ? '選んでください' : '入力してください';
-    return v && r && !r[0].test(v) ? r[1] : '';
+    return v && r && !(typeof r[0] === 'function' ? r[0](v) : r[0].test(v)) ? r[1] : '';
   }
   function valid(form) {
     const bad = $$('input,select,textarea', form).filter(el => el.id).filter(el => { const m = test(el); setErr(el, m); return m; });
+    // 入力欄ではないもの（画像やファイル）の確認は、画面ごとの check に任せる
+    if (page.check && !form.closest('dialog')) page.check().forEach(([id, m]) => { const el = document.getElementById(id); if (!el) return; setErr(el, m); if (m) bad.push(el); });
+    if (bad.length && form.closest('dialog')) { bad[0].focus(); return false; }
     if (!bad.length) { $('#alert').innerHTML = ''; return true; }
-    $('#alert').innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', `入力を確かめてください（${bad.length}か所）`, '', `<ul>${bad.map(el => `<li><a class="c-link" href="#${el.id}" data-action="focus" data-for="${el.id}">${esc((el.closest('.c-field').querySelector('label') || {}).textContent.replace(/必須|任意/g, '').trim().slice(0, 24))}</a></li>`).join('')}</ul>`)}</div>`;
+    $('#alert').innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', `入力を確かめてください（${bad.length}か所）`, '', `<ul>${bad.map(el => `<li><a class="c-link" href="#${el.id}" data-action="focus" data-for="${el.id}">${esc((el.dataset.label || (el.closest('.c-field').querySelector('label') || {}).textContent).replace(/必須|任意/g, '').trim().slice(0, 24))}</a></li>`).join('')}</ul>`)}</div>`;
     bad[0].focus({ preventScroll: true }); bad[0].scrollIntoView({ block: 'center' }); return false;
   }
 
@@ -139,6 +144,11 @@
     go: (f, b) => { if (valid(f)) run(b, () => go(f.dataset.to)); }
   };
   window.HANDLERS = { ACT, CHG, SUB };
+  // 次の画面で知らせを出す
+  const flash = t => { try { sessionStorage.setItem('shelfy-flash', t); } catch (e) {} };
+  try { const t = sessionStorage.getItem('shelfy-flash'); if (t) { sessionStorage.removeItem('shelfy-flash'); toast(t); } } catch (e) {}
+  SUB['be-seller'] = (f, b) => { if (valid(f)) run(b, () => { if (Store.get().user === 'new') Store.set({ seller: true, selNew: {} }); go(f.dataset.to); }); };
+  window.APP = { run, valid, toast, flash, go, rerender, setErr, RULE, $, $$ };
 
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-action]'); if (a && !a.disabled && a.closest('#app')) { ACT[a.dataset.action](a, e); return; }
@@ -148,9 +158,10 @@
     $$('.c-acct[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.c-acct[open]').forEach(d => { d.open = false; $('summary', d).focus(); }); });
-  document.addEventListener('change', e => { const c = e.target.dataset.change; if (c && CHG[c]) CHG[c](e.target); });
+  document.addEventListener('change', e => { const c = e.target.dataset.change; if (page.input && e.target.closest('main')) page.input(e.target, e); if (c && CHG[c]) CHG[c](e.target); });
   document.addEventListener('input', e => {
-    const el = e.target; if (el.getAttribute('aria-invalid') === 'true' && !test(el)) setErr(el, '');
+    const el = e.target; if (page.input && el.closest('main')) page.input(el, e);
+    if (el.matches('input,select,textarea') && el.getAttribute('aria-invalid') === 'true' && !test(el)) setErr(el, '');
     if (el.dataset.input === 'own-filter') {
       const w = el.value.trim().toLowerCase(); let n = 0;
       $$('.p-own').forEach(li => { const ok = li.dataset.name.toLowerCase().includes(w); li.hidden = !ok; n += ok; });

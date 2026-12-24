@@ -92,11 +92,12 @@ window.UI = (function () {
   /* --- 入力とお知らせ --- */
   function field(o) {
     const id = 'f-' + o.name, tag = o.required ? '<span class="c-tag c-tag--must">必須</span>' : (o.optional ? '<span class="c-tag">任意</span>' : '');
-    const attrs = `id="${id}" name="${o.name}"${o.required ? ' data-required aria-required="true"' : ''}${o.rule ? ` data-rule="${o.rule}"` : ''} aria-describedby="${id}-h ${id}-e"${o.auto ? ` autocomplete="${o.auto}"` : ''}${o.readonly ? ' readonly' : ''}`;
+    const attrs = `id="${id}" name="${o.name}"${o.required ? ' data-required aria-required="true"' : ''}${o.rule ? ` data-rule="${o.rule}"` : ''}${o.sample ? ` data-sample="${esc(o.sample)}"` : ''} aria-describedby="${id}-h ${id}-e"${o.auto ? ` autocomplete="${o.auto}"` : ''}${o.readonly ? ' readonly' : ''}`;
     let ctl;
-    if (o.type === 'textarea') ctl = `<textarea ${attrs} rows="5" placeholder="${esc(o.ph || '')}">${esc(o.value || '')}</textarea>`;
+    if (o.type === 'textarea') ctl = `<textarea ${attrs} rows="${o.rows || 5}" placeholder="${esc(o.ph || '')}">${esc(o.value || '')}</textarea>`;
     else if (o.type === 'select') ctl = `<select ${attrs}${o.change ? ` data-change="${o.change}"` : ''}>${o.options.map(([v, t]) => `<option value="${esc(v)}"${v === o.value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-    else ctl = `<input ${attrs} type="${o.type || 'text'}" placeholder="${esc(o.ph || '')}" value="${esc(o.value || '')}">`;
+    else ctl = `<input ${attrs}${o.mode ? ` inputmode="${o.mode}"` : ''}${o.max ? ` maxlength="${o.max}"` : ''} type="${o.type || 'text'}" placeholder="${esc(o.ph || '')}" value="${esc(o.value || '')}">`;
+    if (o.unit) ctl = `<span class="c-unit">${ctl}<i>${o.unit}</i></span>`;
     return `<div class="c-field"><label for="${id}">${esc(o.label)}${tag}</label>${ctl}<p class="c-field__h" id="${id}-h">${esc(o.hint || '')}</p><p class="c-field__e" id="${id}-e"></p></div>`;
   }
   const check = o => `<div class="c-field c-field--check"><label><input type="checkbox" id="f-${o.name}" name="${o.name}"${o.checked ? ' checked' : ''}${o.required ? ' data-required aria-required="true"' : ''}${o.change ? ` data-change="${o.change}"` : ''} aria-describedby="f-${o.name}-e"><span>${o.html || esc(o.label)}</span></label><p class="c-field__e" id="f-${o.name}-e"></p></div>`;
@@ -121,19 +122,38 @@ window.UI = (function () {
   /* --- ヘッダー --- */
   const NAV = [['特集', url('features'), 'features'], ['ランキング', url('list', { kind: 'rank' }), 'rank'], ['新着', url('list', { kind: 'new' }), 'new']]
     .concat(Object.entries(DATA.cats).map(([k, c]) => [c.name, url('list', { cat: k }), k]));
+  // 名前のメニュー：1つのIDで、購入者・販売者・アフィリエイターを切り替える
+  const sellerUrl = () => (Store.isSeller() ? url('s-home') : url('start-seller'));
+  function acct(role) {
+    const on = Store.isSeller(), here = status('表示中', 'on'), li = (n, sub, h, t) => h ? `<li><a href="${h}"><span>${n}<small>${sub}</small></span>${t} ›</a></li>` : `<li><span>${n}<small>${sub}</small></span>${here}</li>`;
+    const links = role === 'seller' ? [['販売者情報・特商法の表記', 's-profile'], ['本人確認と振込口座', 's-identity'], ['お問い合わせ', 'contact']] : [['マイページ', 'mypage'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
+    return `<details class="c-acct"><summary data-testid="account">${role === 'seller' ? '山田コンテンツ' : '山田 太郎 さん'}</summary><div class="c-acct__m">
+        <p><b>${role === 'seller' ? '山田コンテンツ' : '山田 太郎 さん'}</b><small>会員番号 1234567</small></p>
+        <p class="c-acct__h">使い方を切り替える</p>
+        <ul>${li('購入者', 'マイページ・購入した商品', role === 'buyer' ? '' : url('mypage'), '切り替える')}${li('販売者', on ? '山田コンテンツ' : 'まだ始めていません', role === 'seller' ? '' : sellerUrl(), on ? '利用中' : 'はじめる')}${li('アフィリエイター', 'まだ始めていません', url('start-affiliate'), 'はじめる')}</ul>
+        <ul>${links.map(([t, p]) => `<li><a href="${url(p)}">${t}</a></li>`).join('')}
+        <li><button type="button" data-action="logout">ログアウト</button></li></ul></div></details>`;
+  }
+
+  /* --- 販売者の枠：左の案内は、せまい画面では「≡」から開く --- */
+  const SNAV = [['ホーム', 's-home'], ['商品', 's-products'], ['商品を登録する', 's-edit-basic'], ['審査の状況', 's-review'], ['注文・購入者', 's-orders'], ['メッセージ', 's-messages'], ['売上・報酬', 's-sales'], ['アフィリエイター', 's-affiliates'], ['集客・販促'], ['無料オファー', 's-offers'], ['特典とお知らせ', 's-benefits'], ['広告を出す', 's-ads'], ['登録と設定'], ['販売者情報・特商法の表記', 's-profile'], ['本人確認と振込口座', 's-identity'], ['お問い合わせ', 'contact']];
+  // 案内で印を付ける親の画面
+  const SUP = { 's-edit-price': 's-edit-basic', 's-edit-deliver': 's-edit-basic', 's-edit-page': 's-edit-basic', 's-edit-check': 's-edit-basic', 's-order': 's-orders', 's-unpaid': 's-orders', 's-payout': 's-sales', 's-fix': 's-review', 's-transfer': 's-identity', 's-affiliate': 's-affiliates', 's-special': 's-affiliates', 's-reward': 's-affiliates', 's-message': 's-messages', 's-message-new': 's-messages' };
+  function sellerNav() {
+    const name = document.body.dataset.page, cur = SUP[name] || name, n = { 's-review': SEL.fixes().length, 's-messages': SEL.unread().length };
+    return `<ul>${SNAV.map(([t, p]) => p ? `<li><a href="${url(p)}"${p === cur ? ' aria-current="page"' : ''}>${t}${n[p] ? `<b>${n[p]}<span class="u-sr">件</span></b>` : ''}</a></li>` : `<li class="c-side__h">${t}</li>`).join('')}</ul>`;
+  }
+  const sellerHeader = () => `<header class="c-hd c-hd--seller"><div class="l-wrap c-hd__main"><button type="button" class="c-hd__menu" data-action="open" data-for="d-menu" aria-label="メニューを開く"><i></i><i></i><i></i></button>
+      <a class="c-logo" href="s-home.html" aria-label="販売者のホーム">${LOGO}</a><span class="c-hd__role">販売者管理</span><div class="c-hd__me"><a href="${url('support')}">ヘルプ</a>${acct('seller')}</div></div></header>
+    ${dialog('d-menu', '山田コンテンツ', `<div class="c-side">${sellerNav()}<ul><li><a href="${url('support')}">ヘルプ</a></li><li class="c-side__h">使い方を切り替える</li><li><a href="${url('mypage')}">購入者として使う（マイページ）</a></li><li><a href="${url('start-affiliate')}">アフィリエイターとして使う</a></li><li><button type="button" data-action="logout">ログアウト</button></li></ul></div>`, '', 'left')}`;
+  const seller = body => `<div class="l-seller"><nav class="c-side" aria-label="販売者の画面">${sellerNav()}</nav><div class="l-seller__main">${body}</div></div>`;
+
   function header(variant) {
     const s = Store.get();
+    if (variant === 'seller') return sellerHeader();
     if (variant === 'checkout') return `<header class="c-hd c-hd--checkout"><div class="l-wrap"><a class="c-logo" href="top.html" aria-label="Shelfy トップ">${LOGO}</a><span class="c-hd__safe">安全な通信で送信しています</span></div></header>`;
     const cur = q().get('kind') || q().get('cat') || (document.body.dataset.page === 'features' ? 'features' : '');
-    const me = s.user ? `<details class="c-acct"><summary data-testid="account">山田 太郎 さん</summary><div class="c-acct__m">
-        <p><b>山田 太郎 さん</b><small>会員番号 1234567</small></p>
-        <p class="c-acct__h">使い方を切り替える</p>
-        <ul><li><span>購入者<small>マイページ・購入した商品</small></span>${status('表示中', 'on')}</li>
-        <li><a href="${s.user === 'member' ? ph('sellerhome') : url('start-seller')}"><span>販売者<small>${s.user === 'member' ? '山田コンテンツ' : 'まだ始めていません'}</small></span>${s.user === 'member' ? '利用中 ›' : 'はじめる ›'}</a></li>
-        <li><a href="${url('start-affiliate')}"><span>アフィリエイター<small>まだ始めていません</small></span>はじめる ›</a></li></ul>
-        <ul>${[['マイページ', 'mypage'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']].map(([t, p]) => `<li><a href="${url(p)}">${t}</a></li>`).join('')}
-        <li><button type="button" data-action="logout">ログアウト</button></li></ul></div></details>`
-      : `<a href="${url('auth')}" data-testid="login">ログイン</a>`;
+    const me = s.user ? acct('buyer') : `<a href="${url('auth')}" data-testid="login">ログイン</a>`;
     return `<p class="c-news"><a href="${url('news')}">お知らせ：年末年始のサポート休業について（12/29〜1/3）</a></p>
     <header class="c-hd"><div class="l-wrap c-hd__main">
       <button type="button" class="c-hd__menu" data-action="open" data-for="d-menu" aria-label="メニューを開く"><i></i><i></i><i></i></button>
@@ -145,7 +165,7 @@ window.UI = (function () {
       <p class="c-menu__me">${s.user ? `<b>山田 太郎 さん</b>${link('マイページ', url('mypage'))}` : `<b>ログインしていません</b>${link('ログイン・会員登録', url('auth'))}`}</p>
       ${[['探す', [['特集', url('features')], ['ランキング', url('list', { kind: 'rank' })], ['新着', url('list', { kind: 'new' })], ['カテゴリから探す', url('list')], ['レビューから探す', url('reviews')]]],
         ['お知らせ・サポート', [['お知らせ', url('news')], ['困りごと・よくある質問', url('support')], ['お問い合わせ', url('contact')]]],
-        ['使い方を切り替える', [['販売者として使う', s.user === 'member' ? ph('sellerhome') : url('start-seller')], ['アフィリエイターとして使う', url('start-affiliate')]]]]
+        ['使い方を切り替える', [['販売者として使う', sellerUrl()], ['アフィリエイターとして使う', url('start-affiliate')]]]]
         .map(([h, l]) => `<h3>${h}</h3><ul class="c-menu">${l.map(([t, u]) => `<li><a href="${u}">${t}</a></li>`).join('')}</ul>`).join('')}
       ${s.user ? `<ul class="c-menu"><li><button type="button" data-action="logout">ログアウト</button></li></ul>` : ''}`, '', 'left')}`;
   }
@@ -153,7 +173,7 @@ window.UI = (function () {
   /* --- フッター --- */
   const ph = k => url('placeholder', { k });
   function footer(variant) {
-    if (variant === 'checkout') return `<footer class="c-ft c-ft--checkout"><div class="l-wrap">${[['よくある質問', url('support')], ['お問い合わせ', url('contact')], ['特定商取引法に基づく表記', ph('law')], ['利用規約', ph('terms')], ['個人情報の取り扱い', ph('privacy')]].map(([t, h]) => `<a href="${h}">${t}</a>`).join('')}</div></footer>`;
+    if (variant === 'checkout' || variant === 'seller') return `<footer class="c-ft c-ft--checkout"><div class="l-wrap">${[['よくある質問', url('support')], ['お問い合わせ', url('contact')], ['特定商取引法に基づく表記', ph('law')], ['利用規約', ph('terms')], ['個人情報の取り扱い', ph('privacy')]].map(([t, h]) => `<a href="${h}">${t}</a>`).join('')}</div></footer>`;
     const cols = [
       ['お買い物について', [['はじめての方へ', ph('guide')], ['よくある質問', url('support')], ['お問い合わせ', url('contact')], ['返金について', ph('refund')]]],
       ['販売・アフィリエイトしたい方', [['商品を販売する', url('start-seller')], ['アフィリエイトで紹介する', url('start-affiliate')], ['販売者向けガイド', ph('sellerguide')]]],
@@ -166,5 +186,5 @@ window.UI = (function () {
   const MY = [['購入した商品', 'mypage'], ['購入履歴・領収書', 'orders'], ['継続課金（月額）', 'subscriptions'], ['お気に入り', 'favorites'], ['特典・お知らせ', 'benefits'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
   const mypage = (cur, body) => `<div class="l-wrap l-my"><aside class="c-my"><p class="c-my__me"><b>山田 太郎 さん</b><small>会員番号 1234567</small></p><nav aria-label="マイページ"><ul>${MY.map(([t, p]) => `<li><a href="${url(p)}"${p === cur ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}</ul></nav><button type="button" class="c-link" data-action="logout">ログアウト</button></aside><div class="l-my__main">${body}</div></div>`;
 
-  return { esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, stepper, STEPS, header, footer, mypage, ph };
+  return { esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, stepper, STEPS, header, footer, mypage, seller, ph };
 })();
