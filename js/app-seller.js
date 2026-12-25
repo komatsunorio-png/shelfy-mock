@@ -68,7 +68,7 @@
   /* 注文・入金・売上 */
   ACT['s-ext'] = b => run(b, () => { own('ext', b.dataset.id, { day: b.dataset.day, n: +b.dataset.n }); redo('[data-testid=ext-open]', `受取期限を${b.dataset.day}まで延ばしました`); });
   ACT['s-ask'] = b => run(b, () => { own('asked', b.dataset.id, 1); redo('h1', 'Shelfyに入金の確認を依頼しました'); });
-  SUB['s-filter'] = f => { const c = {}; new FormData(f).forEach((v, k) => { c[k] = String(v).trim(); }); go(url(f.dataset.page, c)); };
+  SUB['s-filter'] = f => { const c = {}; new FormData(f).forEach((v, k) => { c[k] = (c[k] ? c[k] + ',' : '') + String(v).trim(); }); go(url(f.dataset.page, c)); };
   CHG['s-year'] = el => { const p = UI.q(); p.set('y', el.value); history.replaceState(null, '', 's-sales.html?' + p); rerender('[data-change=s-year]'); };
 
   /* 登録と設定 */

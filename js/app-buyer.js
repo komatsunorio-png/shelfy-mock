@@ -24,6 +24,8 @@
   SUB['ask-seller'] = (f, b) => { if (valid(f)) run(b, () => {
     if (Store.get().user) { const p = DATA.product(f.dataset.id), at = Date.now(); bm({ asked: [{ id: 'q' + at, s: p.seller, t: f.type.selectedOptions[0].textContent + 'について', p: p.id, pre: f.type.value === 'before', l: [['you', NOW, f.body.value.trim().slice(0, 2000), file(), at]] }].concat(bm().asked || []) }); }
     const p = q(); p.set('done', '1'); p.delete('moved'); location.replace('contact.html?' + p); }); };
+  // アフィリエイターからShelfyへの問い合わせ。送った内容だけを履歴に残す（メールアドレスは保存しない）
+  SUB['ask-shelfy'] = (f, b) => { if (valid(f)) run(b, () => { const at = Date.now(); Store.af({ help: [{ id: 'h' + at, t: f.type.selectedOptions[0].textContent, l: [['you', '12/17 18:00', f.body.value.trim().slice(0, 2000), file(), at]] }].concat(Store.af().help || []) }); const p = q(); p.set('done', '1'); p.delete('moved'); location.replace('contact.html?' + p); }); };
   SUB['b-reply'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id; own('reply', id, ((bm().reply || {})[id] || []).concat([['you', NOW, f.body.value.trim().slice(0, 2000), file(), Date.now()]])); rerender('h1'); toast('返事を送りました'); }); };
   SUB.review = (f, b) => { if (valid(f)) run(b, () => { own('rev', f.dataset.id, { r: +f.rate.value, t: f.rt.value.trim().slice(0, 40), b: f.rb.value.trim().slice(0, 1000), w: f.who.value }); location.replace(url('review-write', { id: f.dataset.id, done: '1' })); }); };
   SUB['password-new'] = (f, b) => { if (valid(f)) run(b, () => { flash('パスワードを変えました。新しいパスワードでログインしてください'); go(url('login')); }); };

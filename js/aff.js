@@ -13,38 +13,35 @@ window.AFL = (function () {
   function offer(id) {                    // 商品の情報と紹介の条件。販売者が変えた設定がすぐ反映される
     const p = DATA.product(id); if (!p) return null;
     const own = p.seller === 's01', m = own ? S.shared(id) : null, x = OTHER[id]; if (own ? !m : !x) return null;
-    const c = own ? { base: num(m.rate) || 0, who: m.who, open: m.status === 'on' && m.aff, stop: m.status !== 'on', ups: m.ups, no: m.no, cv: CV[id] || 0.5 } : { base: num(x[0]), who: x[1], open: true, stop: false, ups: [], no: '13' + id.slice(1) + '0', cv: x[2] };
+    const c = own ? { base: num(m.rate) || 0, who: m.who, open: m.status === 'on' && m.aff, stop: m.status !== 'on', ups: m.ups, tier: m.tier == null || m.tier === '' ? 2 : num(m.tier) || 0, no: m.no, cv: CV[id] || 0.5 } : { base: num(x[0]), who: x[1], open: true, stop: false, ups: [], tier: 2, no: '13' + id.slice(1) + '0', cv: x[2] };
     const sp = fresh() ? null : own ? (Store.get().sel.spec || {})['a1-' + id] : x[3] ? { rate: x[3] } : null, on = sp && (!sp.end || sp.end.replace(/-/g, '/') >= TODAY);
     const total = own && !fresh() ? good().filter(o => o.p === id).length + ((S.AFF.a1.before || {})[id] || 0) : 0;
     let up = c.base, next = null; c.ups.forEach(([n, r]) => { if (total >= num(n)) up = Math.max(up, c.base + num(r)); else if (!next) next = { n: num(n), rate: c.base + num(r), left: num(n) - total }; });
     const rate = Math.max(up, on ? num(sp.rate) : 0), month = p.billing === 'month';
-    return Object.assign(c, { id, p, seller: DATA.sellers[p.seller].name, rate, special: !!on && num(sp.rate) >= up, end: on ? sp.end || '' : '', total, next: next && next.rate > rate ? next : null, month, price: p.price, per: Math.round(p.price * rate / 100), url: `https://shelfy.example/p/${c.no}?ref=${KEY()}` });
+    return Object.assign(c, { id, p, seller: DATA.sellers[p.seller].name, rate, special: !!on && num(sp.rate) >= up, end: on ? sp.end || '' : '', total, next: next && next.rate > rate ? next : null, month, price: p.price, per: Math.round(p.price * rate / 100), tierPay: Math.round(p.price * c.tier / 100), url: `https://shelfy.example/p/${c.no}?ref=${KEY()}` });
   }
+  // 商品ごとの購入率とEPC（1クリックあたりの報酬）。集計する期間（1週間・1か月・3か月）で少し変わる
+  const rateOf = (o, per) => o.cv * (1 + ((+o.id.slice(1) * 3 + { w: 5, m: 2 }[per] || 0) % 7 - 3) * ({ w: .09, m: .04 }[per] || 0)), epc = (o, per) => Math.round(o.per * rateOf(o, per) / 100);
   const bought = id => Store.library().some(x => x.id === id);
   const can = o => o.open && (o.who === 'all' || (o.who === 'buyer' && (bought(o.id) || has(o.id))) || (o.who === 'pick' && o.special));
   const WHO = { all: '誰でも', buyer: '購入した人だけ', pick: '販売者が選んだ人だけ' };
   // 「販売者が選んだ人だけ」の商品は、選ばれた人にだけ出す
   const catalog = () => DATA.products.filter(p => !p.test && p.price).map(p => offer(p.id)).filter(o => o && o.open && (o.who !== 'pick' || o.special));
 
-  /* --- 紹介リンク。使う場所ごとに [メモ, 12月のクリック] --- */
-  const LINK = {
-    p01: [['ブログ記事「文章講座の比較」', 1204], ['メルマガ 12月号', 388]], p05: [['ブログ記事「Web制作の始め方」', 412]], p07: [['ブログ記事「投資の始め方」', 238]],
-    p02: [['メルマガ 12月号', 80]], p27: [['ブログ記事「見出しの付け方」', 96]]
-  };
+  /* --- 紹介リンク。1つの商品に1本（12月のクリック）--- */
+  const LINK = { p01: 1592, p05: 412, p07: 238, p02: 80, p27: 96 };
   const made = () => (fresh() ? [] : Object.keys(LINK)).concat(af().made || []);
   const has = id => made().includes(id);
-  const memos = id => (fresh() ? [] : (LINK[id] || []).map(([t], i) => ({ t, i }))).concat(((af().memo || {})[id] || []).map((t, i) => ({ t, i: i + 10 })));
-  const memoName = o => (LINK[o.p][o.m] || ['—'])[0].replace('12月号', +o.ym.slice(5, 7) + '月号');
 
   /* --- 成約 --- */
   const MON = { '2026-12': { t: '2026年12月', last: 17 }, '2026-11': { t: '2026年11月', last: 30, click: { p01: 1480, p27: 420, p05: 1050, p02: 1000 }, spec: [['p05', 5], ['p02', 6]], offer: 30, tier: 3240, pay: '2027/01/25' }, '2026-10': { t: '2026年10月', last: 31, click: { p05: 1290, p02: 980 }, spec: [['p05', 6], ['p02', 5]], offer: 0, tier: 0, pay: '2026/12/25' }, '2026-09': { t: '2026年9月', last: 30, click: { p02: 96 }, spec: [['p02', 1]], offer: 0, tier: 0, pay: '' } };
-  MON['2026-12'].click = Object.fromEntries(Object.entries(LINK).map(([p, l]) => [p, l.reduce((a, x) => a + x[1], 0)]));
-  const row = (ym, time, p, pay, st, m) => ({ ym, date: ym.slice(5), time, p, price: DATA.product(p).price, pay, st, m });
+  MON['2026-12'].click = LINK;
+  const row = (ym, time, p, pay, st) => ({ ym, date: ym.slice(5), time, p, price: DATA.product(p).price, pay, st });
   const payOf = p => Math.round(DATA.product(p).price * num(OTHER[p][3] || OTHER[p][0]) / 100);
-  const mine = (l, st) => l.filter(o => o.aff === 'a1').map((o, i) => row(o.ym, o.time, o.p, S.affPay(o), st, o.p === 'p01' ? (i % 3 === 1 ? 1 : 0) : 0));
+  const mine = (l, st) => l.filter(o => o.aff === 'a1').map(o => row(o.ym, o.time, o.p, S.affPay(o), st));
   const sort = l => l.sort((a, b) => (b.ym + b.time).localeCompare(a.ym + a.time));
-  const dec = sort(mine(S.raw(), 'open').concat([['16', '08:12', 'p05'], ['15', '21:08', 'p02'], ['11', '19:44', 'p05'], ['10', '08:12', 'p07'], ['06', '22:31', 'p07'], ['03', '12:05', 'p05']].map(([d, t, p]) => row('2026/12/' + d, t, p, payOf(p), DATA.product(p).billing === 'month' ? 'keep' : 'open', 0)), [row('2026/12/04', '19:30', 'p02', 0, 'back', 0)]));
-  const past = k => { const m = MON[k], own = (S.MONTHS[k] ? S.monthOrders(k) : []), pool = m.spec.flatMap(([p, n]) => Array(n).fill(p)); return sort(mine(own, 'done').concat(pool.map((p, i) => row(k.replace('-', '/') + '/' + String(m.last - Math.floor(i * (m.last - 1) / pool.length)).padStart(2, '0'), String(9 + i * 5 % 13).padStart(2, '0') + ':' + String(i * 17 % 60).padStart(2, '0'), p, payOf(p), 'done', 0)))); };
+  const dec = sort(mine(S.raw(), 'open').concat([['16', '08:12', 'p05'], ['15', '21:08', 'p02'], ['11', '19:44', 'p05'], ['10', '08:12', 'p07'], ['06', '22:31', 'p07'], ['03', '12:05', 'p05']].map(([d, t, p]) => row('2026/12/' + d, t, p, payOf(p), DATA.product(p).billing === 'month' ? 'keep' : 'open')), [row('2026/12/04', '19:30', 'p02', 0, 'back')]));
+  const past = k => { const m = MON[k], own = (S.MONTHS[k] ? S.monthOrders(k) : []), pool = m.spec.flatMap(([p, n]) => Array(n).fill(p)); return sort(mine(own, 'done').concat(pool.map((p, i) => row(k.replace('-', '/') + '/' + String(m.last - Math.floor(i * (m.last - 1) / pool.length)).padStart(2, '0'), String(9 + i * 5 % 13).padStart(2, '0') + ':' + String(i * 17 % 60).padStart(2, '0'), p, payOf(p), 'done')))); };
   const ALL = Object.assign({ '2026-12': dec }, Object.fromEntries(['2026-11', '2026-10', '2026-09'].map(k => [k, past(k)])));
   const month = k => fresh() ? [] : ALL[k] || [];
   const rows = (a, b) => fresh() ? [] : sort(Object.values(ALL).flat().filter(o => o.ym >= a && o.ym <= b));
@@ -54,6 +51,12 @@ window.AFL = (function () {
 
   /* --- クリック。月の合計を日ごとに分ける（足すと必ず月の合計になる）--- */
   const days = (a, b) => { const out = [], d = new Date(a.replace(/\//g, '-') + 'T00:00:00'), e = new Date(b.replace(/\//g, '-') + 'T00:00:00'); while (d <= e) { out.push(d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0')); d.setDate(d.getDate() + 1); } return out; };
+  const FIRST = '2026/09/01', PRE = { all: [FIRST, TODAY], 1: [TODAY, TODAY], 7: ['2026/12/11', TODAY], month: ['2026/12/01', TODAY], last: ['2026/11/01', '2026/11/30'], q3: ['2026/10/01', TODAY] };
+  function span(c, def) {                  // 日付の指定があればそれを、なければ押したボタン（なければ def）の期間を使う
+    const ok = v => /^\d{4}-\d\d-\d\d$/.test(v || '') && !isNaN(new Date(v + 'T00:00:00')) ? v.replace(/-/g, '/') : '', from = ok(c.from), to = ok(c.to), key = from || to ? '' : PRE[c.per] ? c.per : def;
+    if (key) return PRE[key].concat(key); let a = from || FIRST, b = to || TODAY; if (a > b) [a, b] = [b, a]; const fit = v => v < FIRST ? FIRST : v > TODAY ? TODAY : v; return [fit(a), fit(b), ''];
+  }
+  const hits = (a, b, p) => days(a, b).reduce((n, d) => n + clicks(d, p), 0);
   function clicks(day, p) {
     if (fresh()) return 0; const k = day.slice(0, 7).replace('/', '-'), m = MON[k], d = +day.slice(8); if (!m || d > m.last) return 0;
     const w = (id, x) => 8 + (x * 7 + +id.slice(1) * 5) % 9;
@@ -87,10 +90,16 @@ window.AFL = (function () {
 
   /* --- メッセージ。山田コンテンツとは、販売者の画面と同じやりとり --- */
   const X1 = { id: 'x1', who: 'マネー通信', t: '紹介用の文章を追加しました', p: 'p07', day: '11/28', l: [['me', '11/28 14:00', '投資レポートの紹介に使える文章を3つ追加しました。ブログやメルマガで、そのままお使いいただけます。']] };
-  const messages = () => fresh() ? [] : S.told('a1').map(m => Object.assign({ who: '山田コンテンツ' }, m)).concat(Object.assign({}, X1, { l: X1.l.concat(((af().reply || {}).x1 || []).map(e => ['you'].concat(e.slice(1)))) })).concat((af().asked || []).filter(m => m.s !== 's01').map(m => ({ id: m.id, who: DATA.sellers[m.s].name, t: m.t, p: m.p, l: m.l.concat(((af().reply || {})[m.id] || []).map(e => ['you'].concat(e.slice(1)))) }))).map(m => {
+  const messages = () => fresh() ? [] : S.told('a1').map(m => Object.assign({}, m, { who: '山田コンテンツ' })).concat(Object.assign({}, X1, { l: X1.l.concat(((af().reply || {}).x1 || []).map(e => ['you'].concat(e.slice(1)))) })).concat((af().asked || []).filter(m => m.s !== 's01').map(m => ({ id: m.id, who: DATA.sellers[m.s].name, t: m.t, p: m.p, l: m.l.concat(((af().reply || {})[m.id] || []).map(e => ['you'].concat(e.slice(1)))) }))).map(m => {
     const got = m.l.filter(e => e[0] === 'me').length, seen = (af().read || {})[m.id], read = seen == null ? (m.id === 'g5' || m.id === 'x1' ? 1 : 0) : seen, last = m.l[m.l.length - 1];
     return Object.assign({}, m, { got, open: got > read, back: m.l.some(e => e[0] === 'you'), day: last[1].slice(0, 5) });
   }).sort((a, b) => b.day.localeCompare(a.day));
+  // Shelfy（運営）への問い合わせ。お返事はメールで届く
+  const HELP = { id: 'h1', t: '報酬・お支払い（アフィリエイター）', l: [['you', '12/05 10:20', '11月に成約した分の報酬は、いつ確定しますか。']] };
+  const toShelfy = () => (af().help || []).concat(fresh() ? [] : HELP).map(m => Object.assign({ who: 'Shelfy（運営）', shelfy: 1 }, m));
+  const inbox = () => messages().filter(m => m.got);
+  // 自分が送ったものを1通ずつ。販売者あてとShelfyあてを新しい順に並べる
+  const sent = () => messages().concat(toShelfy()).flatMap(m => m.l.map((e, i) => [m, e, i]).filter(x => x[1][0] === 'you').map(([m, e, i]) => ({ id: m.id, who: m.who, shelfy: m.shelfy, t: m.t, body: e[2], at: e[1], n: e[4] || 0, re: i > 0 }))).sort((a, b) => b.at.localeCompare(a.at) || b.n - a.n);
   const unread = () => messages().filter(m => m.open);
 
   /* --- やること（ホームと通知で同じものを使う）--- */
@@ -101,9 +110,11 @@ window.AFL = (function () {
 
   /* --- 特典と素材 --- */
   const gift = id => { const g = (af().gift || {})[id]; return g === undefined ? (fresh() ? null : DATA.affGift[id] || null) : g; };
+  // 特典付きリンク。特典を登録したあとに、ふつうの紹介リンクとは別に作る
+  const glink = id => { const v = (af().glink || {})[id]; return !!gift(id) && (v === undefined ? !fresh() && !!DATA.affGift[id] : !!v); };
   const SIZE = { 'バナーA（青）': '728×90', 'バナーB（正方形）': '300×250' };
-  const mats = id => (Store.get().sel.mats || Object.keys(SIZE)).map(m => [m, (Store.get().sel.matx || {})[m] || { size: SIZE[m] || '', p: 'p01' }]).filter(x => x[1].p === id).map(([m, x]) => [m, x.size]);
+  const mats = id => (Store.get().sel.mats || Object.keys(SIZE)).map(m => [m, (Store.get().sel.matx || {})[m] || { size: SIZE[m] || '', p: 'p01' }]).filter(x => x[1].p === id).map(([m, x]) => [m, x.size]).concat(id === 'p07' ? [['レポートのバナー', '300×250']] : []);
   const phrase = { p01: '商品ページや広告の文章を、見出しから申し込みの一文まで書き直せる動画講座です。', p07: '毎月の相場の見通しを、図でやさしく読めるレポートです。' };
 
-  return { OFFERS, todo, TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, memos, memoName, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, unread, gift, mats, phrase, yen };
+  return { OFFERS, todo, TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, rateOf, epc, span, hits, FIRST, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, inbox, sent, toShelfy, unread, gift, glink, mats, phrase, yen };
 })();

@@ -4,7 +4,9 @@ const root = path.join(__dirname, '..'), base = pathToFileURL(root).href + '/', 
 const W = [1280, 1366, 1440, 1920, 375];
 const N = Math.max(4, Math.min(8, Math.floor(require('os').cpus().length / 2))), part = process.argv[2] === undefined ? -1 : +process.argv[2], file = i => root + '/tools/.screens-' + i + '.json';
 if (part < 0) {
-  Promise.all([...Array(N).keys()].map(i => new Promise(r => require('child_process').spawn(process.execPath, [__filename, i], { stdio: 'inherit' }).on('exit', r)))).then(codes => {
+  // Chromeの応答が途切れて止まった分担だけ、全部が終わってから1つずつやり直す（画面の不具合は、やり直さずにNGとして出る）
+  const run = i => new Promise(r => require('child_process').spawn(process.execPath, [__filename, i], { stdio: 'inherit' }).on('exit', r));
+  Promise.all([...Array(N).keys()].map(run)).then(async codes => { for (let i = 0; i < N; i++) if (codes[i]) { console.log(`分担${i}をやり直す`); codes[i] = await run(i); } return codes; }).then(codes => {
     if (codes.some(Boolean)) { console.error('途中で止まった'); process.exit(1); }
     const all = [...Array(N).keys()].flatMap(i => JSON.parse(fs.readFileSync(file(i)))); all.sort((a, b) => a.n - b.n); [...Array(N).keys()].forEach(i => fs.unlinkSync(file(i)));
     const res = { out: all.map(x => x.row), cta: all.flatMap(x => x.cta) }, ok = res.out.filter(x => x[4] === 'OK').length; fs.writeFileSync(root + '/tools/.screens.json', JSON.stringify(res));

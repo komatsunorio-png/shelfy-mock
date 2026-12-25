@@ -13,17 +13,19 @@
   ACT['a-share'] = b => { const t = text(b); if (navigator.share) navigator.share({ url: t }).catch(() => {}); else ACT['a-copy'](b); };
 
   ACT['a-make'] = b => run(b, () => { const id = b.dataset.id; if (!AFL.has(id)) af({ made: (af().made || []).concat(id) }); flash('紹介リンクを作りました'); go(url('a-link', { id })); });
-  SUB['a-memo'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id; own('memo', id, ((af().memo || {})[id] || []).concat(f.memo.value.trim().slice(0, 40))); redo('新しいリンクを作りました'); }); };
-  SUB['a-gift'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id, how = f.how.value; own('gift', id, { t: f.gt.value.trim().slice(0, 100), b: f.gb.value.trim().slice(0, 500), how, x: how === 'text' ? f.gx.value.trim().slice(0, 500) : '' }); flash('特典を保存しました'); go(url('a-link', { id })); }); };
-  ACT['a-gift-del'] = b => run(b, () => { own('gift', b.dataset.id, null); flash('特典を消しました'); go(url('a-link', { id: b.dataset.id })); });
+  SUB['a-gift'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id, how = f.how.value; own('gift', id, { t: f.gt.value.trim().slice(0, 100), b: f.gb.value.trim().slice(0, 500), how, x: how === 'text' ? f.gx.value.trim().slice(0, 500) : '' }); flash(AFL.glink(id) ? '特典を保存しました' : '特典を登録しました。次に、特典付きリンクを作ってください'); go(url('a-link', { id }, 'gift')); }); };
+  ACT['a-gift-link'] = b => run(b, () => { own('glink', b.dataset.id, 1); redo('特典付きリンクを作りました'); });
+  ACT['a-gift-del'] = b => run(b, () => { own('gift', b.dataset.id, null); own('glink', b.dataset.id, 0); flash('特典を消しました'); go(url('a-link', { id: b.dataset.id })); });
 
   /* 登録情報。名前や口座は保存せず、登録したことだけを覚える */
-  SUB['a-info'] = (f, b) => { if (valid(f)) run(b, () => { af({ kind: f.kind.value }); toast('保存しました'); }); };
-  SUB['a-bank'] = (f, b) => { if (valid(f)) run(b, () => { const first = !af().bank; af({ bank: 1 }); if (first) { flash('振込先を登録しました'); go(url(AFL.fresh() ? 'a-home' : 'a-payments')); } else redo('振込先を変更しました'); }); };
+  SUB['a-info'] = (f, b) => { if (valid(f)) run(b, () => { af({ kind: f.kind.value, info: 1 }); flash('アフィリエイターの情報を保存しました'); go(url('a-profile')); }); };
+  SUB['a-bank'] = (f, b) => { if (valid(f)) run(b, () => { const first = !af().bank; af({ bank: 1 }); if (first) { flash('振込先を登録しました'); go(url(AFL.fresh() ? 'a-home' : 'a-payments')); } else { flash('振込先を変更しました'); go(url('a-profile', {}, 'bank')); } }); };
   ACT['a-bank-same'] = b => run(b, () => { af({ bank: 1 }); redo('販売者と同じ振込先を登録しました'); });
   SUB['a-identity'] = (f, b) => { if (valid(f)) run(b, () => { af({ idn: 1 }); rerender('h1'); scrollTo(0, 0); toast('書類を受け付けました'); }); };
-  SUB['a-ask'] = (f, b) => { if (valid(f)) run(b, () => { const p = DATA.product(f.item.value), at = Date.now(); af({ asked: [{ id: 'k' + at, s: p.seller, t: f.subj.value.trim().slice(0, 60), p: p.id, l: [['you', '12/17 18:00', f.body.value.trim().slice(0, 2000), $('#f-att').dataset.on ? '添付ファイル.pdf' : '', at]] }].concat(af().asked || []) }); flash('販売者にメッセージを送りました'); go(url('a-messages')); }); };
-  SUB['a-mails'] = (f, b) => run(b, () => { af({ mails: { sale: f.sale.checked, offer: f.offer.checked, msg: f.msg.checked } }); toast('保存しました'); });
+  SUB['a-ask'] = (f, b) => { if (valid(f)) run(b, () => { const p = DATA.product(f.item.value), at = Date.now(); af({ asked: [{ id: 'k' + at, s: p.seller, t: f.subj.value.trim().slice(0, 60), p: p.id, l: [['you', '12/17 18:00', f.body.value.trim().slice(0, 2000), $('#f-att').dataset.on ? '添付ファイル.pdf' : '', at]] }].concat(af().asked || []) }); flash('販売者にメッセージを送りました'); go(url('a-messages', { kind: 'sent' })); }); };
+  // 日付の欄は、どこを押してもカレンダーが開く
+  document.addEventListener('click', e => { if (e.target.matches && e.target.matches('input[type=date]') && e.target.showPicker) try { e.target.showPicker(); } catch (x) {} });
+  SUB['a-mails'] = (f, b) => run(b, () => { af({ mails: { sale: f.sale.checked, offer: f.offer.checked, msg: f.msg.checked } }); flash('メールの受け取りを保存しました'); go(url('a-profile', {}, 'mails')); });
   SUB['a-transfer'] = (f, b) => { if (valid(f)) run(b, () => { af({ trans: 1 }); redo(); scrollTo(0, 0); }); };
   SUB['a-reply'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id; own('reply', id, ((af().reply || {})[id] || []).concat([['me', '12/17 18:00', f.body.value.trim().slice(0, 2000), $('#f-att').dataset.on ? '添付ファイル.pdf' : '', Date.now()]])); redo('返事を送りました'); }); };
 })();
