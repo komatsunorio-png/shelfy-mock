@@ -68,7 +68,7 @@
     const list = l.filter(f);
     return `${top('メッセージ', '購入者からの問い合わせと、アフィリエイターとのやりとりをここで返せます', btn({ label: 'アフィリエイターに送る', href: url('s-message-new'), variant: 'sub' }))}
       ${tabs([['', `購入者（${cnt(F[''])}）`], ['aff', `アフィリエイター（${cnt(F.aff)}）`], ['open', `返事がまだ（${cnt(F.open)}）`], ['sent', '送ったもの']].map(([x, t]) => [t, url('s-messages', { kind: x }), x === k]), 'メッセージの種類')}
-      ${k === 'sent' ? (sent.length ? sentTable(sent) : empty('送ったものはまだありません')) : list.length ? table([['状態'], ['相手'], ['件名'], ['商品'], ['届いた日'], ['']], list.map(m => [m.open ? status('返事がまだ', 'wait') : m.pre ? status('購入前', 'plain') + '　返事済み' : status('返事済み', 'on'), m.who, `<b>${esc(m.t)}</b>`, DATA.product(m.p).name, m.day, link(m.open ? '返事' : '見る', url('s-message', { id: m.id }))]), 'メッセージ') : empty(k === 'open' ? '返事がまだのメッセージはありません' : 'まだメッセージはありません')}
+      ${k === 'sent' ? (sent.length ? sentTable(sent) : empty('送ったものはまだありません')) : list.length ? table([['状態'], ['相手'], ['件名'], ['商品'], ['届いた日'], ['']], list.map(m => [m.open ? status('返事がまだ', 'wait') : m.pre ? status('購入前', 'plain') + '　返事済み' : status('返事済み', 'on'), m.who, `<b>${esc(m.t)}</b>`, m.p ? DATA.product(m.p).name : '—', m.day, link(m.open ? '返事' : '見る', url('s-message', { id: m.id }))]), 'メッセージ') : empty(k === 'open' ? '返事がまだのメッセージはありません' : 'まだメッセージはありません')}
       <p class="u-note">お支払い・返金・ログインの問い合わせは、Shelfyに届きます（ここには出ません）</p>`;
   });
 
@@ -78,7 +78,7 @@
     const form = (o2, first) => `<form class="c-box" data-submit="s-reply" ${m ? `data-id="${m.id}"` : `data-order="${o2.id}"`} novalidate><h2>${first ? '新しいメッセージ' : '返事を書く'}</h2>${first ? field({ name: 'subj', label: '件名', required: 1, sample: 'ご購入のお礼' }) : ''}${field({ name: 'body', label: first ? '本文' : '返事', required: 1, type: 'textarea', ph: first ? '本文を書いてください' : '返事を書いてください', sample: 'お問い合わせありがとうございます。3章も同じ考え方で大丈夫です。' })}<div class="c-field"><p class="s-lab">ファイル<span class="c-tag">任意</span></p>${pickBtn('att', '画像・PDF（10MBまで）')}</div>${btn({ label: first ? '送る' : '返事を送る', submit: true, testid: 'reply' })}<p class="u-note">返事は相手のメールに届きます。あなたのメールアドレスは相手に表示されません</p></form>`;
     if (!m && !o) return `${top('メッセージ')}${empty('このメッセージは見つかりませんでした', '', btn({ label: 'メッセージの一覧へ', href: url('s-messages') }))}`;
     if (!m) return `${up('注文の詳細', url('s-order', { id: o.id }))}${top('購入者に連絡する')}${box('', dl([['相手', o.who + '（購入者）'], ['商品', DATA.product(o.p).name], ['注文', link(o.id, url('s-order', { id: o.id }))]]))}${form(o, 1)}`;
-    return `${up('メッセージ', url('s-messages', { kind: m.from === 'aff' ? 'aff' : '' }))}${top(m.t)}${box('', dl([['相手', m.who + (m.from === 'aff' ? '（アフィリエイター）' : m.pre ? '（購入前の質問）' : '（購入者）')], ['商品', DATA.product(m.p).name]].concat(m.order ? [['注文', link(m.order, url('s-order', { id: m.order }))]] : [])))}
+    return `${up('メッセージ', url('s-messages', { kind: m.from === 'aff' ? 'aff' : '' }))}${top(m.t)}${box('', dl([['相手', m.who + (m.from === 'aff' ? '（アフィリエイター）' : m.pre ? '（購入前の質問）' : '（購入者）')], ['商品', m.p ? DATA.product(m.p).name : '—']].concat(m.order ? [['注文', link(m.order, url('s-order', { id: m.order }))]] : [])))}
       <ol class="s-talk">${m.l.map(([w, t, b, f]) => `<li class="s-talk--${w}"><p><b>${w === 'me' ? '山田コンテンツ（あなた）' : m.who}</b><small>${t}</small></p><p>${esc(b).replace(/\n/g, '<br>')}</p>${f ? `<p>${act('📎 ' + f, 'download', { f })}</p>` : ''}</li>`).join('')}</ol>${form()}`;
   });
   const pickBtn = (id, t) => `<button type="button" class="s-drop s-drop--s" id="f-${id}" data-action="s-pick"><b>ファイルを選ぶ</b><small>${t}</small></button>`;

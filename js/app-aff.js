@@ -1,0 +1,27 @@
+/* ===== アフィリエイターの操作 =====
+   app.js の受け口（HANDLERS）に、アフィリエイターだけの操作を足す。 */
+(function () {
+  const { ACT, SUB } = HANDLERS, { run, valid, toast, flash, go, rerender, RULE, $ } = APP, { url } = UI, af = Store.af;
+  RULE['a-acct'] = [/^\d{7}$/, '7桁の数字で入れてください（7桁に足りないときは、先頭に0を付けます）'];
+  const own = (k, id, v) => af({ [k]: Object.assign({}, af()[k], { [id]: v }) });
+  const redo = t => { rerender('h1'); if (t) toast(t); };
+
+  // コピー。ブラウザの機能が使えないときは、古い方法で写す
+  function old(t, near) { const e = document.createElement('textarea'); e.value = t; e.style.cssText = 'position:fixed;opacity:0'; (near.closest('dialog') || document.body).append(e); e.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} e.remove(); near.focus(); return ok; }
+  const say = (b, ok) => { toast(ok ? 'コピーしました' : 'コピーできませんでした。リンクを選んでコピーしてください'); const s = $('span', b); if (ok && s) { const t = b.dataset.t = b.dataset.t || s.textContent; s.textContent = '✓ コピーしました'; setTimeout(() => { s.textContent = t; }, 2000); } };
+  const text = b => b.dataset.u || document.getElementById(b.dataset.for).value;
+  ACT['a-copy'] = b => { const t = text(b); if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => say(b, true), () => say(b, old(t, b))); else say(b, old(t, b)); };
+  ACT['a-share'] = b => { const t = text(b); if (navigator.share) navigator.share({ url: t }).catch(() => {}); else ACT['a-copy'](b); };
+
+  ACT['a-make'] = b => run(b, () => { const id = b.dataset.id; if (!AFL.has(id)) af({ made: (af().made || []).concat(id) }); flash('紹介リンクを作りました'); go(url('a-link', { id })); });
+  SUB['a-memo'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id; own('memo', id, ((af().memo || {})[id] || []).concat(f.memo.value.trim().slice(0, 40))); redo('新しいリンクを作りました'); }); };
+  SUB['a-gift'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id, how = f.how.value; own('gift', id, { t: f.gt.value.trim().slice(0, 100), b: f.gb.value.trim().slice(0, 500), how, x: how === 'text' ? f.gx.value.trim().slice(0, 500) : '' }); flash('特典を保存しました'); go(url('a-link', { id })); }); };
+  ACT['a-gift-del'] = b => run(b, () => { own('gift', b.dataset.id, null); flash('特典を消しました'); go(url('a-link', { id: b.dataset.id })); });
+
+  /* 登録情報。名前や口座は保存せず、登録したことだけを覚える */
+  SUB['a-info'] = (f, b) => { if (valid(f)) run(b, () => { af({ kind: f.kind.value }); toast('保存しました'); }); };
+  SUB['a-bank'] = (f, b) => { if (valid(f)) run(b, () => { const first = !af().bank; af({ bank: 1 }); if (first) { flash('振込先を登録しました'); go(url(AFL.fresh() ? 'a-home' : 'a-payments')); } else redo('振込先を変更しました'); }); };
+  SUB['a-mails'] = (f, b) => run(b, () => { af({ mails: { sale: f.sale.checked, offer: f.offer.checked, msg: f.msg.checked } }); toast('保存しました'); });
+  SUB['a-transfer'] = (f, b) => { if (valid(f)) run(b, () => { af({ trans: 1 }); redo(); scrollTo(0, 0); }); };
+  SUB['a-reply'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id; own('reply', id, ((af().reply || {})[id] || []).concat([['me', '12/17 18:00', f.body.value.trim().slice(0, 2000), $('#f-att').dataset.on ? '添付ファイル.pdf' : '', Date.now()]])); redo('返事を送りました'); }); };
+})();

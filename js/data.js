@@ -168,7 +168,7 @@ window.DATA = (function () {
     review:      ['レビューを書く', '購入した商品のレビューを書いて送る', 'mypage'],
     sellerterms: ['販売者の利用条件（全文）', '販売者の利用条件を全文で示す', 'start-seller'],
     affterms:    ['アフィリエイターの利用条件（全文）', 'アフィリエイターの利用条件を全文で示す', 'start-affiliate'],
-    affhome:     ['アフィリエイターのホーム', '振込先を登録し、紹介リンクを作る（次の段階で作る）', 'mypage'],
+    affid:       ['本人確認の書類を出す', 'アフィリエイターの本人確認の書類を送る', 'a-profile'],
     member:      ['販売者の会員用ページ（外部）', '販売者が用意した会員用ページ。Shelfyの外に出るため、モックでは開かない', 'mypage'],
     offeredit:   ['無料オファーを作る', '特典と登録画面を用意し、アフィリエイターへの報酬を決める', 's-offers'],
     deposit:     ['デポジットに入金する', '紹介報酬の前払いを入金する（決済方式の決定後に作る）', 's-offers'],
@@ -176,6 +176,8 @@ window.DATA = (function () {
     material:    ['紹介素材を追加する', '紹介に使うバナー画像を登録する', 's-affiliates']
   };
 
-  return { TODAY, cats, goals, formats, formatLong, prices, sellers, products, volume, detail, points, course, book, orders, news, reviews, placeholders,
+  // アフィリエイター（ブログ研究所）が、はじめから付けている特典
+  const affGift = { p01: { t: '見出しの型 30選', b: 'すぐ使える見出しの例を30個まとめたPDFです。', how: 'file', x: '' } };
+  return { affGift, TODAY, cats, goals, formats, formatLong, prices, sellers, products, volume, detail, points, course, book, orders, news, reviews, placeholders,
     product: id => products.find(p => p.id === id) || null };
 })();

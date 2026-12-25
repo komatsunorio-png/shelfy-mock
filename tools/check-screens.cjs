@@ -1,8 +1,8 @@
-// 全画面・全状態の点検：  node tools/check-screens.cjs   （4つに分けて同時に動かす）
+// 全画面・全状態の点検：  node tools/check-screens.cjs   （パソコンの性能に合わせて4〜8つに分け、同時に動かす）
 const path = require('path'), fs = require('fs'), vm = require('vm'), { pathToFileURL } = require('url');
 const root = path.join(__dirname, '..'), base = pathToFileURL(root).href + '/', c = {}; c.window = c; vm.runInNewContext(fs.readFileSync(root + '/js/screens.js', 'utf8'), c);
 const W = [1280, 1366, 1440, 1920, 375];
-const N = 4, part = process.argv[2] === undefined ? -1 : +process.argv[2], file = i => root + '/tools/.screens-' + i + '.json';
+const N = Math.max(4, Math.min(8, Math.floor(require('os').cpus().length / 2))), part = process.argv[2] === undefined ? -1 : +process.argv[2], file = i => root + '/tools/.screens-' + i + '.json';
 if (part < 0) {
   Promise.all([...Array(N).keys()].map(i => new Promise(r => require('child_process').spawn(process.execPath, [__filename, i], { stdio: 'inherit' }).on('exit', r)))).then(codes => {
     if (codes.some(Boolean)) { console.error('途中で止まった'); process.exit(1); }

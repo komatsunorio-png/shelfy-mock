@@ -38,6 +38,8 @@ window.SEL = (function () {
     const m = Object.assign({ id }, b ? {} : blank, b, o); if (edit && m.edit) Object.assign(m, m.edit);
     return m;
   }
+  // ほかの役割の画面から見る、山田コンテンツの公開中の商品（だれがログインしていても同じ）
+  function shared(id) { const b = mine.find(x => x.id === id), o = (Store.get().sel.items || {})[id]; if (!b || (o && o.gone)) return null; const m = Object.assign({ id }, b, o); return live(m) ? m : null; }
   const items = () => Object.keys(Store.sel().items || {}).filter(k => k[0] === 'n').reverse().concat(fresh() ? [] : mine.map(x => x.id)).map(id => item(id)).filter(Boolean);
   const patch = (id, p) => { const a = Object.assign({}, Store.sel().items); a[id] = Object.assign({}, a[id], p); Store.sel({ items: a }); };
   const live = i => i.status === 'on' || i.status === 'stop' || i.status === 'hide';
@@ -86,7 +88,7 @@ window.SEL = (function () {
 
   /* --- 注文 --- */
   const AFF = {
-    a1: { name: 'ブログ研究所', since: '2026/12/01', click: { p01: 1592, p27: 96 }, before: { p01: 3 } },
+    a1: { name: 'ブログ研究所', since: '2026/11/04', click: { p01: 1592, p27: 96 }, before: { p01: 3 } },
     a2: { name: '副業ラボ', since: '2026/12/03', click: { p01: 640 }, before: {} },
     a3: { name: '暮らしの学び帖', since: '2026/12/06', click: { p01: 188 }, before: {} },
     a4: { name: '文章部', since: '2026/12/08', click: { p27: 71 }, before: {} }
@@ -108,7 +110,7 @@ window.SEL = (function () {
     O('12/14', '20:30', '000071', 'p01', '松本 理恵', 'wait'), O('12/12', '09:30', '000044', 'p01', '田中 健', 'refund')
   ].concat(make('12', [['p01', 5, 'a1'], ['p01', 4, 'a2'], ['p01', 1, 'a3'], ['p01', 11], ['p27', 2, 'a1'], ['p27', 1, 'a4'], ['p27', 5], ['p18', 2], ['p17', 2]], 16)));
   const MONTHS = {
-    '2026-11': { t: '2026年11月', pay: '2027/01/25', state: '予定', sales: 418600, fee: 48780, aff: 42180, refund: 14800, spec: [['p01', 6, 'a1'], ['p01', 2, 'a2'], ['p01', 18], ['p28', 2], ['p27', 5, 'a1'], ['p27', 3]] },
+    '2026-11': { t: '2026年11月', pay: '2027/01/25', state: '予定', sales: 418600, fee: 48780, aff: 42180, refund: 14800, spec: [['p01', 3, 'a1'], ['p01', 5, 'a2'], ['p01', 18], ['p28', 2], ['p27', 5, 'a1'], ['p27', 3]] },
     '2026-10': { t: '2026年10月', pay: '2026/12/25', state: '予定', sales: 392100, fee: 47052, aff: 51788, refund: 0, spec: [['p01', 6, 'a2'], ['p01', 9], ['p18', 3], ['p28', 3], ['p27', 5, 'a4'], ['p27', 7]] },
     '2026-09': { t: '2026年9月', pay: '2026/11/25', state: '支払い済み', sales: 355400, fee: 42648, aff: 47652, refund: 0, spec: [['p01', 8, 'a2'], ['p01', 14], ['p27', 5, 'a4'], ['p27', 5]] }
   };
@@ -144,10 +146,15 @@ window.SEL = (function () {
     { id: 'g5', from: 'aff', who: 'ブログ研究所', t: '紹介用の画像について', p: 'p01', day: '12/11', l: [['you', '12/11 10:03', '縦長の画像があると助かります。'], ['me', '12/11 12:30', '来週までに用意します。']] },
     { id: 'g6', from: 'aff', who: '副業ラボ', t: '紹介文の確認のお願い', p: 'p01', day: '12/09', l: [['you', '12/09 17:25', '紹介文に受講者の声を引用してもよいですか。'], ['me', '12/09 18:00', 'はい、商品ページにある声はお使いいただけます。']] }
   ];
-  const messages = () => fresh() ? [] : MSG.map(m => { const r = (Store.sel().reply || {})[m.id]; return Object.assign({}, m, r ? { open: false, l: m.l.concat(r) } : {}); });
+  // 販売者とアフィリエイターで同じやりとりを見る。w は販売者から見た向き（me=販売者）
+  const talk = (id, base) => base.concat((Store.get().sel.reply || {})[id] || [], ((Store.get().af.reply || {})[id] || []).map(e => ['you'].concat(e.slice(1)))).map((e, i) => [e, i]).sort((a, b) => (a[0][4] || 0) - (b[0][4] || 0) || a[1] - b[1]).map(x => x[0]);
+  const TOLD = [{ id: 'm1', t: '年末の報酬アップのお知らせ', p: 'p01', day: '12/10', l: [['me', '12/10 10:00', '12/20〜12/31の成約は、紹介報酬を35%にします。新しいバナーも用意しました。']] }];
+  const told = a => (Store.get().sel.sent || []).filter(x => x[5] && x[6].includes(a)).map(x => ({ id: x[5], t: x[1], p: '', day: x[0], l: [['me', x[0] + ' 18:00', x[4]]] })).concat(TOLD).concat(MSG.filter(m => m.from === 'aff' && m.who === AFF[a].name)).map(m => Object.assign({}, m, { l: talk(m.id, m.l) }));
+  const affNew = () => told('a1').filter(m => !MSG.some(x => x.id === m.id) && m.l.some(e => e[0] === 'you')).map(m => Object.assign({ from: 'aff', who: AFF.a1.name }, m, { day: '12/17', open: m.l[m.l.length - 1][0] === 'you' }));
+  const messages = () => fresh() ? [] : affNew().concat(MSG.map(m => { if (m.from === 'aff') { const l = talk(m.id, m.l); return Object.assign({}, m, { l, open: l[l.length - 1][0] === 'you' }); } const r = (Store.sel().reply || {})[m.id]; return Object.assign({}, m, r ? { open: false, l: m.l.concat(r) } : {}); }));
   const unread = () => messages().filter(m => m.open);
 
-  return { FEE, fresh, num, yen, minus, esc, KIND, BILL, STAT, WHO, OST, ISSUES, AFF, MONTHS, NGW, blank, item, items, patch, live, save, submit, typeName, priceText, nameOf, thumb, calc, split, steps, checks, plain, lawDone, idDone, pubFix, fixes, orders, monthOrders, cancelled, waiting, order, affPay, net, good, sum, add, days, limit, affs, special, messages, unread, mail };
+  return { FEE, fresh, num, yen, minus, esc, KIND, BILL, STAT, WHO, OST, ISSUES, AFF, MONTHS, NGW, blank, item, items, shared, told, raw: () => dec, patch, live, save, submit, typeName, priceText, nameOf, thumb, calc, split, steps, checks, plain, lawDone, idDone, pubFix, fixes, orders, monthOrders, cancelled, waiting, order, affPay, net, good, sum, add, days, limit, affs, special, messages, unread, mail };
 })();
 
 /* --- 販売者の画面だけの部品 --- */

@@ -12,7 +12,8 @@
   }
   // 2. ログインが必要な画面（販売者の画面は、販売をはじめた人だけ）
   if (page.guard === 'seller' && Store.get().user && !Store.isSeller()) { location.replace(url('start-seller')); return; }
-  if (page.guard === 'seller') page.guard = 'login';
+  if (page.guard === 'aff' && Store.get().user && !Store.isAff()) { location.replace(url('start-affiliate')); return; }
+  if (page.guard === 'seller' || page.guard === 'aff') page.guard = 'login';
   if (page.guard && !Store.get().user && !(page.guard === 'auth' && !Store.get().checkout)) {
     location.replace(url(page.guard, { next: here() })); return;
   }
@@ -27,8 +28,9 @@
   function render() {
     window.TBD.length = 0; document.title = page.title + '｜Shelfy（仮称）モック';
     const sh = page.shell || 'normal';
-    $('#app').className = 'app app--' + sh;
-    $('#app').innerHTML = `<a class="c-skip" href="#main">本文へ</a>${sh === 'bare' ? '' : sh === 'preview' ? page.top() : header(sh)}<main id="main" tabindex="-1" class="p-page p-page--${name}">${sh === 'seller' ? UI.seller('<div id="alert"></div>' + page.render()) : '<div id="alert"></div>' + page.render()}</main>${sh === 'bare' || sh === 'preview' ? '' : footer(sh)}<div id="toast" role="status" aria-live="polite"></div>`;
+    const work = sh === 'seller' || sh === 'aff';   // 販売者とアフィリエイターは同じ枠
+    $('#app').className = 'app app--' + (work ? 'seller' : sh);
+    $('#app').innerHTML = `<a class="c-skip" href="#main">本文へ</a>${sh === 'bare' ? '' : sh === 'preview' ? page.top() : header(sh)}<main id="main" tabindex="-1" class="p-page p-page--${name}">${work ? UI.work(sh, '<div id="alert"></div>' + page.render()) : '<div id="alert"></div>' + page.render()}</main>${sh === 'bare' || sh === 'preview' ? '' : footer(sh)}<div id="toast" role="status" aria-live="polite"></div>`;
     if (page.after) page.after();
     $$('.l-shelf').forEach(ends);
     CheckBar.render(name);
@@ -148,6 +150,7 @@
   const flash = t => { try { sessionStorage.setItem('shelfy-flash', t); } catch (e) {} };
   try { const t = sessionStorage.getItem('shelfy-flash'); if (t) { sessionStorage.removeItem('shelfy-flash'); toast(t); } } catch (e) {}
   SUB['be-seller'] = (f, b) => { if (valid(f)) run(b, () => { if (Store.get().user === 'new') Store.set({ seller: true, selNew: {} }); go(f.dataset.to); }); };
+  SUB['be-aff'] = (f, b) => { if (valid(f)) run(b, () => { if (Store.get().user === 'new' && !Store.get().aff) Store.set({ aff: true, afNew: {} }); go(f.dataset.to); }); };
   window.APP = { run, valid, toast, flash, go, rerender, setErr, RULE, $, $$ };
 
   document.addEventListener('click', e => {

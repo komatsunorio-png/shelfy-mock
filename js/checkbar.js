@@ -12,7 +12,7 @@ window.CheckBar = (function () {
     const box = document.getElementById('check'); if (new URLSearchParams(location.search).get('clean') === '1') { box.innerHTML = ''; return; }
     const s = info(name), st = Store.get(), opt = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === (v || '') ? ' selected' : ''}>${t}</option>`).join('');
     box.innerHTML = `<details class="k-bar"${opened ? ' open' : ''}><summary><b>確認用モック</b>（デザインはG案・動くのは見た目だけ）<span>${s[0]} ${esc(s[2])}</span></summary><div class="k-bar__in">
-      <div><h2>状態を切り替える</h2><label>利用者<select data-k="user">${opt([['', '未ログイン'], ['member', '会員（購入済みあり）'], ['new', '登録したばかり'], ['newseller', '販売をはじめたばかり']], st.user === 'new' && st.seller ? 'newseller' : st.user)}</select></label>
+      <div><h2>状態を切り替える</h2><label>利用者<select data-k="user">${opt([['', '未ログイン'], ['member', '会員（購入済みあり）'], ['new', '登録したばかり'], ['newseller', '販売をはじめたばかり'], ['newaff', 'アフィリエイトをはじめたばかり']], st.user === 'new' && document.body.dataset.page.startsWith('a-') && st.aff ? 'newaff' : st.user === 'new' && st.seller ? 'newseller' : st.user === 'new' && st.aff ? 'newaff' : st.user)}</select></label>
         <label>わざと失敗させる<select data-k="fail">${opt([['', 'しない'], ['net', '通信の失敗'], ['login', 'ログインの失敗'], ['card', 'カードが使えない']], st.fail)}</select></label>
         <p><button type="button" data-k="fill">入力欄に見本を入れる</button><button type="button" data-k="reset">はじめの状態に戻す</button></p></div>
       <div><h2>この画面のほかの状態</h2><ul>${s[7].map(([t, u]) => `<li><a href="${s[1]}.html${esc(u)}">${esc(t)}</a></li>`).join('') || '<li>なし</li>'}</ul></div>

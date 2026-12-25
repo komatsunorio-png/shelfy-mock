@@ -17,6 +17,8 @@ window.Store = (function () {
     receipt: {},                // 注文ごとの宛名と発行回数
     seller: false,              // このモックで販売をはじめたか（会員は、はじめから販売者）
     sel: {}, selNew: {},        // 販売者の操作の記録（会員／はじめたばかりの人）
+    aff: false,                 // このモックでアフィリエイトをはじめたか（会員は、はじめからアフィリエイター）
+    af: {}, afNew: {},          // アフィリエイターの操作の記録（会員／はじめたばかりの人）
     fail: ''                    // '' / 'net'=通信失敗 / 'login'=ログイン失敗 / 'card'=カードが使えない
   });
   let mem = null;
@@ -38,6 +40,10 @@ window.Store = (function () {
   const isSeller = () => get().user === 'member' || (get().user === 'new' && get().seller);
   const selKey = () => (get().user === 'new' ? 'selNew' : 'sel');
   const sel = patch => { if (patch) set({ [selKey()]: Object.assign({}, get()[selKey()], patch) }); return get()[selKey()]; };
+  // アフィリエイター：同じ考え方
+  const isAff = () => get().user === 'member' || (get().user === 'new' && get().aff);
+  const afKey = () => (get().user === 'new' ? 'afNew' : 'af');
+  const af = patch => { if (patch) set({ [afKey()]: Object.assign({}, get()[afKey()], patch) }); return get()[afKey()]; };
   // 購入者の画面に反映する販売の状態：'' = 販売中 / 'stop' = 販売停止 / 'hide' = 非公開
   function saleState(id) { const x = (get().sel.items || {})[id], s = x && x.status ? x.status : id === 'p16' ? 'stop' : ''; return s === 'stop' || s === 'hide' ? s : ''; }
 
@@ -80,9 +86,11 @@ window.Store = (function () {
   function prepare(as, seed) {
     if (as === 'guest') set({ user: null, pending: false, registered: false });
     if (as === 'member' || as === 'new') become(as);
-    if (as === 'new') set({ seller: false });
+    if (as === 'new') set({ seller: false, aff: false });
     if (as === 'newseller') { become('new'); set({ seller: true, selNew: {} }); }
+    if (as === 'newaff') { become('new'); set({ aff: true, afNew: {} }); }
     if (seed === 'shop') set({ sel: {} });
+    if (seed === 'aff') set({ sel: {}, af: {} });
     if (seed === 'zero') set({ orders: [], cart: [], checkout: null });
     if (seed === 'cart') set({ cart: ['p01', 'p02'], checkout: null });
     if (seed === 'checkout') set({ cart: ['p01', 'p02'], checkout: { src: 'cart', items: ['p01', 'p02'], method: 'card', agree: false } });
@@ -93,5 +101,5 @@ window.Store = (function () {
     }
     if (seed === 'active' || seed === 'stopping') set({ sub: { p07: seed, p21: 'ended' } });
   }
-  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become, isSeller, sel, saleState };
+  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become, isSeller, sel, isAff, af, saleState };
 })();
