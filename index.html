@@ -18,7 +18,7 @@
   const n = SCREENS.flatMap(g => g[1]), b = n.filter(s => s[0][0] === 'B').length, v = n.filter(s => s[0][0] === 'S').length, f = n.filter(s => s[0][0] === 'A').length;
   document.getElementById('list').innerHTML = `<h1>Shelfy（仮称）確認用モック：購入者・販売者・アフィリエイターの流れ</h1>
   <p>画面の移り変わりと使いやすさを確かめるためのものです。<b>動くのは見た目だけ</b>で、見た目はG案に合わせています。注文・支払い・登録・メール送信は行われません。商品や会社はすべて架空です。</p>
-  <p>作った画面 ${b + v + f}（購入者 ${b}・販売者 ${v}・アフィリエイター ${f}）　／　画面の中で開くもの ${n.length - b - v - f}　／　仮画面 ${Object.keys(DATA.placeholders).length}</p>
+  <p>作った画面 ${b + v + f}（購入者 ${b}・販売者 ${v}・アフィリエイター ${f}）　／　画面の中で開くもの ${n.length - b - v - f}</p>
   <section><h2>流れで試す</h2><ul class="k-flow">
     <li><a href="top.html?as=guest&seed=zero">① はじめての人が1つ買う</a><p>トップ → 商品ページ → 購入する → 会員登録 → お支払い → 受け取り</p></li>
     <li><a href="top.html?as=member&seed=zero">② 会員がまとめて買う</a><p>トップ → 一覧で絞り込み → カートに入れる → お支払い → マイページ</p></li>
@@ -27,10 +27,11 @@
     <li><a href="s-home.html?as=member&seed=shop">⑤ 販売者のふだんの仕事</a><p>ホームの「やること」 → 修正して再申請 → 注文を見る → 期限を延ばす → 返事を書く</p></li>
     <li><a href="s-affiliates.html?as=member&seed=shop">⑥ アフィリエイターに報酬を設定する</a><p>アフィリエイター → 詳細 → 特別報酬 → 自動報酬UP → メッセージを送る</p></li>
     <li><a href="start-affiliate.html?as=new&seed=zero">⑦ はじめて商品を紹介する</a><p>アフィリエイトをはじめる → 商品を探す → 紹介リンクを作る → 振込先を登録する</p></li>
-    <li><a href="a-home.html?as=member&seed=aff">⑧ アフィリエイターのふだんの仕事</a><p>ホーム → 成果を見る → リンクを分ける → 特典を付ける → 販売者に返事を書く → お支払いを確かめる</p></li></ul>
+    <li><a href="a-home.html?as=member&seed=aff">⑧ アフィリエイターのふだんの仕事</a><p>ホーム → 成果を見る → リンクを分ける → 特典を付ける → 販売者に返事を書く → お支払いを確かめる</p></li>
+    <li><a href="product.html?as=member&seed=zero&id=p32">⑨ 分割払いの商品を買う</a><p>商品ページ → 購入する → お支払い → 継続課金・分割払い</p></li>
+    <li><a href="contact.html?as=member&seed=shop&to=seller&id=p01">⑩ 買った人と販売者がやりとりする</a><p>販売者に聞く → マイページのメッセージ → 黒い帯で販売者に切り替え → 返事を書く → 通知で気づく</p></li></ul>
     <p>各画面のいちばん上の黒い帯を押すと、ログインの状態や失敗の再現、入力欄への見本の入力ができます。</p></section>
   ${SCREENS.map(([g, l]) => `<section><h2>${g}</h2><div class="k-scroll"><table><thead><tr><th>ID</th><th>画面</th><th>開く（状態ごと）</th><th>WF（パソコン）</th><th>未確定</th></tr></thead><tbody>${l.map(s => `<tr><td>${s[0]}</td><td>${esc(s[2])}</td><td>${s[7].map(([t, u]) => `<a href="${s[1]}.html${esc(u)}">${esc(t)}</a>`).join('')}</td><td>${s[3]}</td><td>${s[8].map(o => `<a href="#${o}">${o}</a>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`).join('')}
-  <section><h2>仮画面</h2><p>WFに画面がないか、次の段階で作る行き先です。</p><p>${Object.entries(DATA.placeholders).map(([k, v]) => `<a href="placeholder.html?k=${k}">${v[0]}</a>`).join('　')}</p></section>
   <section><h2>まだ決まっていないこと</h2><div class="k-scroll"><table><thead><tr><th>ID</th><th>内容</th><th>モックでの仮の動き</th></tr></thead><tbody>${Object.entries(OPENS).map(([k, v]) => `<tr id="${k}"><td>${k}</td><td>${esc(v[0])}</td><td>${esc(v[1])}</td></tr>`).join('')}</tbody></table></div></section>`;
 })();
 </script>

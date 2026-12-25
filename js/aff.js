@@ -61,8 +61,8 @@ window.AFL = (function () {
   }
 
   /* --- 無料オファー --- */
-  const wdAll = () => 18800 - (Store.get().sel.wd || 0) <= 0;   // 販売者の前払い残高がなくなると止まる
-  const OFFERS = [{ id: 'o1', t: '文章力チェックシートと動画3本', s: '山田コンテンツ', pay: 100, n: 42, no: '12410' }, { id: 'o2', t: '投資の始め方 動画5本', s: 'マネー通信', pay: 150, n: 0, no: '13310' }, { id: 'o3', t: 'LPテンプレート5種', s: '山田コンテンツ', pay: 0, n: 0, no: '12430' }];
+  const wdAll = () => S.deposit() <= 0;   // 販売者の前払い残高がなくなると止まる
+  const OFFERS = [{ id: 'o1', t: '文章力チェックシートと動画3本', s: '山田コンテンツ', pay: 100, n: 42, no: '12410', p: 'p20' }, { id: 'o2', t: '投資の始め方 動画5本', s: 'マネー通信', pay: 150, n: 0, no: '13310', p: 'p07' }, { id: 'o3', t: 'LPテンプレート5種', s: '山田コンテンツ', pay: 0, n: 0, no: '12430', p: 'p13' }];
   const offers = () => OFFERS.map(o => Object.assign({}, o, { n: fresh() ? 0 : o.n, stop: o.s === '山田コンテンツ' && o.pay > 0 && wdAll(), url: `https://shelfy.example/o/${o.no}?ref=${KEY()}` }));
   const offerPay = () => offers().reduce((a, o) => a + o.pay * o.n, 0);
 
@@ -87,17 +87,23 @@ window.AFL = (function () {
 
   /* --- メッセージ。山田コンテンツとは、販売者の画面と同じやりとり --- */
   const X1 = { id: 'x1', who: 'マネー通信', t: '紹介用の文章を追加しました', p: 'p07', day: '11/28', l: [['me', '11/28 14:00', '投資レポートの紹介に使える文章を3つ追加しました。ブログやメルマガで、そのままお使いいただけます。']] };
-  const messages = () => fresh() ? [] : S.told('a1').map(m => Object.assign({ who: '山田コンテンツ' }, m)).concat(Object.assign({}, X1, { l: X1.l.concat(((af().reply || {}).x1 || []).map(e => ['you'].concat(e.slice(1)))) })).map(m => {
+  const messages = () => fresh() ? [] : S.told('a1').map(m => Object.assign({ who: '山田コンテンツ' }, m)).concat(Object.assign({}, X1, { l: X1.l.concat(((af().reply || {}).x1 || []).map(e => ['you'].concat(e.slice(1)))) })).concat((af().asked || []).filter(m => m.s !== 's01').map(m => ({ id: m.id, who: DATA.sellers[m.s].name, t: m.t, p: m.p, l: m.l.concat(((af().reply || {})[m.id] || []).map(e => ['you'].concat(e.slice(1)))) }))).map(m => {
     const got = m.l.filter(e => e[0] === 'me').length, seen = (af().read || {})[m.id], read = seen == null ? (m.id === 'g5' || m.id === 'x1' ? 1 : 0) : seen, last = m.l[m.l.length - 1];
     return Object.assign({}, m, { got, open: got > read, back: m.l.some(e => e[0] === 'you'), day: last[1].slice(0, 5) });
   }).sort((a, b) => b.day.localeCompare(a.day));
   const unread = () => messages().filter(m => m.open);
 
+  /* --- やること（ホームと通知で同じものを使う）--- */
+  function todo() {
+    const un = unread(), o1 = has('p01') && offer('p01'), u = UI.url;
+    return [!bank() && ['振込先が未登録です', '報酬をお支払いするには、振込先の登録が必要です', '登録する', u('a-profile', {}, 'bank')], un.length && [`新しいメッセージが${un.length}件あります`, `${UI.esc(un[0].who)}「${UI.esc(un[0].t)}」`, '読む', u('a-message', { id: un[0].id })], o1 && o1.next && [`あと${o1.next.left}件で、報酬が${o1.next.rate}%に上がります`, `「${UI.esc(o1.p.name)}」いままでの成約 ${o1.total}件`, 'リンクを見る', u('a-link', { id: 'p01' })]].filter(Boolean);
+  }
+
   /* --- 特典と素材 --- */
   const gift = id => { const g = (af().gift || {})[id]; return g === undefined ? (fresh() ? null : DATA.affGift[id] || null) : g; };
   const SIZE = { 'バナーA（青）': '728×90', 'バナーB（正方形）': '300×250' };
-  const mats = id => (id === 'p01' ? Store.get().sel.mats || Object.keys(SIZE) : []).map(m => [m, SIZE[m] || '']);
+  const mats = id => (Store.get().sel.mats || Object.keys(SIZE)).map(m => [m, (Store.get().sel.matx || {})[m] || { size: SIZE[m] || '', p: 'p01' }]).filter(x => x[1].p === id).map(([m, x]) => [m, x.size]);
   const phrase = { p01: '商品ページや広告の文章を、見出しから申し込みの一文まで書き直せる動画講座です。', p07: '毎月の相場の見通しを、図でやさしく読めるレポートです。' };
 
-  return { TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, memos, memoName, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, unread, gift, mats, phrase, yen };
+  return { OFFERS, todo, TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, memos, memoName, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, unread, gift, mats, phrase, yen };
 })();

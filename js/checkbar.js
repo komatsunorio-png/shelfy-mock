@@ -6,7 +6,7 @@ window.CheckBar = (function () {
   function info(name) {
     const all = SCREENS.flatMap(g => g[1]).filter(s => s[1] === name);
     if (name === 'contact') return all[new URLSearchParams(location.search).get('to') === 'seller' ? 1 : 0];
-    return all[0] || ['P', name, '仮画面', '—', '—', '', '', [], []];
+    return all[0] || ['P', name, name, '—', '—', '', '', [], []];
   }
   function render(name) {
     const box = document.getElementById('check'); if (new URLSearchParams(location.search).get('clean') === '1') { box.innerHTML = ''; return; }

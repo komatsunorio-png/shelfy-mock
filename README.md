@@ -6,7 +6,7 @@
 
 `index.html` をダブルクリックすると、画面一覧が開きます。準備は不要で、インターネットにつながっていなくても動きます。
 
-- 画面一覧の「流れで試す」から、①はじめての購入 ②まとめ買い ③月額の申し込みと解約 ④はじめて商品を売り出す ⑤販売者のふだんの仕事 ⑥アフィリエイターへの報酬の設定 ⑦はじめて商品を紹介する ⑧アフィリエイターのふだんの仕事 を試せます
+- 画面一覧の「流れで試す」から、①はじめての購入 ②まとめ買い ③月額の申し込みと解約 ④はじめて商品を売り出す ⑤販売者のふだんの仕事 ⑥アフィリエイターへの報酬の設定 ⑦はじめて商品を紹介する ⑧アフィリエイターのふだんの仕事 ⑨分割払いの購入 ⑩購入者と販売者のやりとり を試せます
 - 各画面の上の黒い帯を押すと、ログインの状態や失敗の再現、入力欄への見本の入力ができます
 - URLに `clean=1` を付けると、黒い帯が隠れます（画面の写しを取るとき）
 - 本物の名前やパスワードは入れないでください
@@ -17,10 +17,11 @@
 |---|---|
 | 色・文字・余白 | `css/tokens.css` |
 | 共通の部品 | `js/parts.js`、`css/components.css` |
-| 画面の文と並び | `js/pages-shop.js`（探す）、`pages-checkout.js`（購入）、`pages-mypage.js`、`pages-info.js` |
+| 画面の文と並び | `js/pages-shop.js`（探す）、`pages-checkout.js`（購入）、`pages-mypage.js`、`pages-info.js`、`pages-guide.js`（案内・規約・メッセージ・通知・レビュー） |
+| 購入者のメッセージと、3つの役割の通知 | `js/buyer.js`（中身の計算）、`js/app-buyer.js`（押したときの動き） |
 | 販売者の画面 | `js/pages-seller.js`（ホーム・注文・売上・登録・集客）、`pages-seller-edit.js`（商品の登録・プレビュー）、`pages-seller-aff.js`（アフィリエイター・メッセージ）。見た目は `css/seller.css` |
 | 販売者の見本の数字と計算 | `js/seller.js`（注文から全画面の合計を計算） |
-| アフィリエイターの画面 | `js/pages-aff.js`（13画面）、押したときの動きは `js/app-aff.js`。見た目は販売者と同じ `css/seller.css` |
+| アフィリエイターの画面 | `js/pages-aff.js`、押したときの動きは `js/app-aff.js`。見た目は販売者と同じ `css/seller.css` |
 | アフィリエイターの見本の数字と計算 | `js/aff.js`（成約とクリックから計算。山田コンテンツの分は `js/seller.js` の注文をそのまま使う） |
 | 商品などの見本 | `js/data.js`（写真は `img/`、アイコンとロゴは `js/art.js`） |
 | 画面一覧・未確定事項 | `js/screens.js`（変えたら `node tools/build-html.cjs`） |
@@ -34,6 +35,8 @@ Node.js と Chrome が必要です。`docs` の台帳・遷移表・実施結果
     node tools/check-screens.cjs
     node tools/check-flows.cjs
     node tools/build-docs.cjs
+
+お問い合わせ・お知らせ・サポート・通知は3つの役割で共通の画面です。販売者とアフィリエイターの画面から開くと、URLに `by=seller`（`by=aff`）が付き、その役割の枠のまま表示します。
 
 `docs/` に、画面台帳・遷移表・未確定事項（CSV）、部品一覧・実施結果があります。
 

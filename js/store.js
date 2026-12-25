@@ -19,6 +19,7 @@ window.Store = (function () {
     sel: {}, selNew: {},        // 販売者の操作の記録（会員／はじめたばかりの人）
     aff: false,                 // このモックでアフィリエイトをはじめたか（会員は、はじめからアフィリエイター）
     af: {}, afNew: {},          // アフィリエイターの操作の記録（会員／はじめたばかりの人）
+    bm: {}, bmNew: {},          // 購入者のメッセージとレビューの記録（会員／登録したばかりの人）
     fail: ''                    // '' / 'net'=通信失敗 / 'login'=ログイン失敗 / 'card'=カードが使えない
   });
   let mem = null;
@@ -44,6 +45,9 @@ window.Store = (function () {
   const isAff = () => get().user === 'member' || (get().user === 'new' && get().aff);
   const afKey = () => (get().user === 'new' ? 'afNew' : 'af');
   const af = patch => { if (patch) set({ [afKey()]: Object.assign({}, get()[afKey()], patch) }); return get()[afKey()]; };
+  // 購入者：同じ考え方
+  const bmKey = () => (get().user === 'new' ? 'bmNew' : 'bm');
+  const bm = patch => { if (patch) set({ [bmKey()]: Object.assign({}, get()[bmKey()], patch) }); return get()[bmKey()]; };
   // 購入者の画面に反映する販売の状態：'' = 販売中 / 'stop' = 販売停止 / 'hide' = 非公開
   function saleState(id) { const x = (get().sel.items || {})[id], s = x && x.status ? x.status : id === 'p16' ? 'stop' : ''; return s === 'stop' || s === 'hide' ? s : ''; }
 
@@ -74,8 +78,9 @@ window.Store = (function () {
     const o = {
       id: 'SH-20261217-' + String(n).padStart(6, '0'), date: DATA.TODAY, items: c.items.slice(),
       total: c.items.reduce((a, id) => a + DATA.product(id).price, 0),
-      status: c.method === 'card' ? 'paid' : 'wait', method: c.method === 'card' ? 'クレジットカード' : '支払い方法B', limit: '12/22'
+      status: c.method === 'card' ? 'paid' : 'wait', method: c.method === 'card' ? 'クレジットカード' : '支払い方法B', limit: '12/24'      // 注文の日から7日（OPEN-44）
     };
+    const n1 = DATA.product(c.items[0]).times; if (n1) o.times = n1;   // 分割払い
     const sub = Object.assign({}, get().sub);
     c.items.forEach(id => { if (DATA.product(id).billing === 'month') sub[id] = 'active'; });
     set({ orders: [o].concat(get().orders), sub, checkout: null, cart: get().cart.filter(id => !c.items.includes(id)) });
@@ -86,20 +91,22 @@ window.Store = (function () {
   function prepare(as, seed) {
     if (as === 'guest') set({ user: null, pending: false, registered: false });
     if (as === 'member' || as === 'new') become(as);
-    if (as === 'new') set({ seller: false, aff: false });
+    if (as === 'new') set({ seller: false, aff: false, bmNew: {} });
     if (as === 'newseller') { become('new'); set({ seller: true, selNew: {} }); }
     if (as === 'newaff') { become('new'); set({ aff: true, afNew: {} }); }
-    if (seed === 'shop') set({ sel: {} });
-    if (seed === 'aff') set({ sel: {}, af: {} });
+    if (seed === 'shop') set({ sel: {}, bm: {} });
+    if (seed === 'aff') set({ sel: {}, af: {}, bm: {} });
     if (seed === 'zero') set({ orders: [], cart: [], checkout: null });
     if (seed === 'cart') set({ cart: ['p01', 'p02'], checkout: null });
     if (seed === 'checkout') set({ cart: ['p01', 'p02'], checkout: { src: 'cart', items: ['p01', 'p02'], method: 'card', agree: false } });
     if (seed === 'sub') set({ checkout: { src: 'sub', items: ['p07'], method: 'card', agree: false } });
+    if (seed === 'split') set({ checkout: { src: 'now', items: ['p32'], method: 'card', agree: false } });
+    if (seed === 'paying') { set({ orders: [], checkout: { src: 'now', items: ['p32'], method: 'card', agree: true } }); placeOrder(); }
     if (seed === 'done' || seed === 'wait') {
       set({ orders: [], checkout: { src: 'cart', items: ['p01', 'p02'], method: seed === 'wait' ? 'b' : 'card', agree: true } });
       placeOrder();
     }
     if (seed === 'active' || seed === 'stopping') set({ sub: { p07: seed, p21: 'ended' } });
   }
-  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become, isSeller, sel, isAff, af, saleState };
+  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become, isSeller, sel, isAff, af, bm, saleState };
 })();

@@ -2,7 +2,6 @@
    app.js の受け口（HANDLERS）に、アフィリエイターだけの操作を足す。 */
 (function () {
   const { ACT, SUB } = HANDLERS, { run, valid, toast, flash, go, rerender, RULE, $ } = APP, { url } = UI, af = Store.af;
-  RULE['a-acct'] = [/^\d{7}$/, '7桁の数字で入れてください（7桁に足りないときは、先頭に0を付けます）'];
   const own = (k, id, v) => af({ [k]: Object.assign({}, af()[k], { [id]: v }) });
   const redo = t => { rerender('h1'); if (t) toast(t); };
 
@@ -21,6 +20,9 @@
   /* 登録情報。名前や口座は保存せず、登録したことだけを覚える */
   SUB['a-info'] = (f, b) => { if (valid(f)) run(b, () => { af({ kind: f.kind.value }); toast('保存しました'); }); };
   SUB['a-bank'] = (f, b) => { if (valid(f)) run(b, () => { const first = !af().bank; af({ bank: 1 }); if (first) { flash('振込先を登録しました'); go(url(AFL.fresh() ? 'a-home' : 'a-payments')); } else redo('振込先を変更しました'); }); };
+  ACT['a-bank-same'] = b => run(b, () => { af({ bank: 1 }); redo('販売者と同じ振込先を登録しました'); });
+  SUB['a-identity'] = (f, b) => { if (valid(f)) run(b, () => { af({ idn: 1 }); rerender('h1'); scrollTo(0, 0); toast('書類を受け付けました'); }); };
+  SUB['a-ask'] = (f, b) => { if (valid(f)) run(b, () => { const p = DATA.product(f.item.value), at = Date.now(); af({ asked: [{ id: 'k' + at, s: p.seller, t: f.subj.value.trim().slice(0, 60), p: p.id, l: [['you', '12/17 18:00', f.body.value.trim().slice(0, 2000), $('#f-att').dataset.on ? '添付ファイル.pdf' : '', at]] }].concat(af().asked || []) }); flash('販売者にメッセージを送りました'); go(url('a-messages')); }); };
   SUB['a-mails'] = (f, b) => run(b, () => { af({ mails: { sale: f.sale.checked, offer: f.offer.checked, msg: f.msg.checked } }); toast('保存しました'); });
   SUB['a-transfer'] = (f, b) => { if (valid(f)) run(b, () => { af({ trans: 1 }); redo(); scrollTo(0, 0); }); };
   SUB['a-reply'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id; own('reply', id, ((af().reply || {})[id] || []).concat([['me', '12/17 18:00', f.body.value.trim().slice(0, 2000), $('#f-att').dataset.on ? '添付ファイル.pdf' : '', Date.now()]])); redo('返事を送りました'); }); };

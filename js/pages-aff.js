@@ -2,8 +2,8 @@
    枠・表・入力は販売者の画面と同じ部品（SUI）を使う。数字は aff.js（AFL）で計算する。 */
 window.PAGES = window.PAGES || {};
 (function () {
-  const { esc, yen, q, url, btn, link, act, field, check, alert, tbd, empty, status, dialog, dl, ph, cover } = UI, A = AFL, P = window.PAGES;
-  const { table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager } = SUI, minus = SEL.minus;
+  const { esc, yen, q, url, btn, link, act, field, check, alert, tbd, empty, status, dialog, dl, cover } = UI, A = AFL, P = window.PAGES;
+  const { table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, period, range, perInput, bank, papers, talk, attach, picked } = SUI, minus = SEL.minus;
   const page = (k, title, render, x) => { P[k] = Object.assign({ title, shell: 'aff', guard: 'aff', render }, x); };
   const name = id => esc(DATA.product(id).name), y = n => '¥' + yen(n), pct = (a, b) => b ? (a / b * 100).toFixed(2) + '%' : '—';
   const per = o => `${o.month ? '毎月' : ''}${y(o.per)}`, rate = o => `<b>${o.rate}%</b>（${per(o)}）${o.special ? ' ' + status('特別報酬', 'on') : ''}`;
@@ -20,14 +20,14 @@ window.PAGES = window.PAGES || {};
 
   /* A01 ホーム */
   page('a-home', 'ホーム', () => {
-    const news = box('運営からのお知らせ', `<ul class="s-news"><li><time>12/15</time>${link('年末年始のお支払いスケジュールについて', url('news'))}</li><li><time>12/01</time>${link('紹介するときの表現のルール（誇大な表現の禁止）を更新しました', ph('affterms'))}</li></ul>`, { cls: 'c-box--in' });
+    const news = box('運営からのお知らせ', `<ul class="s-news"><li><time>12/15</time>${link('年末年始のお支払いスケジュールについて', url('news-detail', { id: 'n8' }))}</li><li><time>12/01</time>${link('紹介するときの表現のルール（誇大な表現の禁止）を更新しました', url('news-detail', { id: 'n9' }))}</li></ul>`, { cls: 'c-box--in', side: `<a class="c-more" href="${url('news', { kind: 'アフィリエイター向け' })}">すべて見る ›</a>` });
     const l = A.good(), made = A.made(), fresh3 = A.catalog().filter(o => !A.has(o.id) && A.can(o)).sort((a, b) => b.p.listed.localeCompare(a.p.listed)).slice(0, 3);
     if (A.fresh() && !(A.bank() && made.length)) {
       const steps = [[true, 'アフィリエイターの登録', '利用条件への同意が終わりました'], [made.length > 0, '商品を探してリンクを作る', '誰でも紹介できる商品と、購入した人だけの商品があります', url('a-find'), '商品を探す'], [A.bank(), '振込先を登録する', '報酬を受け取るために必要です', url('a-profile', {}, 'bank'), '登録する']], now = steps.findIndex(x => !x[0]);
       return `${top('ようこそ、ブログ研究所さん', `紹介をはじめるまでに、あと${steps.filter(x => !x[0]).length}つです`)}<ol class="s-start">${steps.map(([ok, t, b, h, a], n) => `<li class="${ok ? 'is-ok' : ''}"><i aria-hidden="true">${ok ? '✓' : n + 1}</i><div><h2>${t}</h2><p>${b}</p></div>${ok ? status('済み', 'on') : btn({ label: a, href: h, variant: n === now ? 'main' : 'sub' })}</li>`).join('')}</ol>${news}`;
     }
-    const un = A.unread(), nx = A.next(), o1 = A.has('p01') && A.offer('p01'), cl = A.days(...SAMPLE).reduce((a, d) => a + A.clicks(d), 0), before = A.days('2026/11/01', '2026/11/17').reduce((a, d) => a + A.clicks(d), 0), gap = before ? Math.round((cl / before - 1) * 100) : 0;
-    const todo = [!A.bank() && ['振込先が未登録です', '報酬をお支払いするには、振込先の登録が必要です', '登録する', url('a-profile', {}, 'bank')], un.length && [`新しいメッセージが${un.length}件あります`, `${esc(un[0].who)}「${esc(un[0].t)}」`, '読む', url('a-message', { id: un[0].id })], o1 && o1.next && [`あと${o1.next.left}件で、報酬が${o1.next.rate}%に上がります`, `「${name('p01')}」いままでの成約 ${o1.total}件`, 'リンクを見る', url('a-link', { id: 'p01' })]].filter(Boolean);
+    const nx = A.next(), cl = A.days(...SAMPLE).reduce((a, d) => a + A.clicks(d), 0), before = A.days('2026/11/01', '2026/11/17').reduce((a, d) => a + A.clicks(d), 0), gap = before ? Math.round((cl / before - 1) * 100) : 0;
+    const todo = A.todo();
     const best = made.map(p => ({ p, l: l.filter(o => o.p === p) })).filter(x => x.l.length).sort((a, b) => b.l.length - a.l.length || A.sum(b.l) - A.sum(a.l)).slice(0, 3);
     return `${top('こんにちは、ブログ研究所さん', '', btn({ label: '紹介する商品を探す', href: url('a-find') }))}
       ${box(`やること（${todo.length}件）`, todo.length ? `<ul class="s-todo">${todo.map(([t, b, a, h]) => `<li><a href="${esc(h)}"><span><b>${t}</b><small>${b}</small></span><em>${a} ›</em></a></li>`).join('')}</ul>` : '<p>いま、やることはありません。</p>')}
@@ -78,8 +78,7 @@ window.PAGES = window.PAGES || {};
 
   /* A04 成果 */
   page('a-results', '成果', () => {
-    const c = Object.fromEntries(['per', 'item', 'view', 'from', 'to'].map(k => [k, q().get(k) || ''])), D = { '': SAMPLE, last: ['2026/11/01', '2026/11/30'], q3: ['2026/10/01', A.TODAY] };
-    let [a, b] = D[c.per] || SAMPLE; if (c.per === 'range') { a = (c.from || '2026-12-01').replace(/-/g, '/'); b = (c.to || '2026-12-17').replace(/-/g, '/'); if (a > b) [a, b] = [b, a]; if (b > A.TODAY) b = A.TODAY; if (a < '2026/09/01') a = '2026/09/01'; if (a > b) a = b; }
+    const c = Object.fromEntries(['per', 'item', 'view', 'from', 'to'].map(k => [k, q().get(k) || ''])), [a, b] = range(c);
     const all = A.rows(a, b).filter(o => !c.item || o.p === c.item), ok = all.filter(A.isGood), ds = A.days(a, b), cl = ds.map(d => [day(d), A.clicks(d, c.item)]), sv = ds.map(d => [day(d), ok.filter(o => o.ym === d).length]), hits = cl.reduce((x, r) => x + r[1], 0);
     const wait = ok.filter(o => o.st !== 'done'), done = ok.filter(o => o.st === 'done'), n = Math.max(1, Math.min(Math.ceil(all.length / 8) || 1, +q().get('p') || 1));
     const group = (key, label) => { const m = new Map(); all.forEach(o => { const k = key(o); if (!m.has(k)) m.set(k, { o, l: [] }); if (A.isGood(o)) m.get(k).l.push(o); }); return [...m.values()].sort((x, z) => z.l.length - x.l.length).map(x => label(x.o, x.l)); };
@@ -88,12 +87,12 @@ window.PAGES = window.PAGES || {};
       : c.view === 'link' ? table([['リンクのメモ'], ['商品'], ['成約', 'n'], ['報酬', 'n']], group(o => o.p + A.memoName(o), (o, l) => [esc(A.memoName(o)), name(o.p), l.length + '件', y(A.sum(l))]), 'リンクごとの成果')
         : table([['成約日時'], ['商品'], ['リンクのメモ'], ['売上', 'n'], ['報酬', 'n'], ['状態']], all.slice((n - 1) * 8, n * 8).map(o => [`${o.date} ${o.time}`, link(DATA.product(o.p).name, url('a-link', { id: o.p })) + (o.st === 'keep' ? '<br><small>1回目</small>' : ''), esc(A.memoName(o)), y(o.price), y(o.pay), status(...A.ST[o.st])]), '成約の一覧') + pager('a-results', c, all.length, 8, n);
     return `${top('成果', '紹介リンクからのクリックと成約です', btn({ label: 'CSVで書き出す', action: 'download', data: { f: '成果.csv' }, variant: 'sub' }))}
-      ${filter('a-results', sel('per', '期間', [['', '今月'], ['last', '先月'], ['q3', '過去3か月'], ['range', '期間を指定']], c.per) + `<label class="s-f" data-range${c.per === 'range' ? '' : ' hidden'}><span>はじめの日</span><input type="date" name="from" value="${esc(c.from || '2026-12-01')}" min="2026-09-01" max="2026-12-17"></label><label class="s-f" data-range${c.per === 'range' ? '' : ' hidden'}><span>終わりの日</span><input type="date" name="to" value="${esc(c.to || '2026-12-17')}" min="2026-09-01" max="2026-12-17"></label>` + sel('item', '商品', [['', 'すべての商品']].concat(A.made().map(p => [p, DATA.product(p).name])), c.item) + sel('view', '表示', [['', '成約ごと'], ['item', '商品ごと'], ['link', 'リンクごと']], c.view))}
+      ${filter('a-results', period(c) + sel('item', '商品', [['', 'すべての商品']].concat(A.made().map(p => [p, DATA.product(p).name])), c.item) + sel('view', '表示', [['', '成約ごと'], ['item', '商品ごと'], ['link', 'リンクごと']], c.view))}
       ${stats([['クリック', yen(hits) + '回', `${day(a)}〜${day(b)}`], ['成約', ok.length + '件', '成約率 ' + pct(ok.length, hits)], done.length && !wait.length ? ['報酬（確定）', y(A.sum(done))] : ['報酬（未確定）', y(A.sum(wait)), done.length ? `ほかに確定 ${y(A.sum(done))}` : '返金期間が過ぎると確定'], ['取り消し', all.length - ok.length + '件', '返金・キャンセルによる']])}
       ${all.length || hits ? `${box('クリックと成約の推移', `<div class="s-half">${bars('クリック', cl, '回')}${bars('成約', sv, '件')}</div>${UI.acc('数字で見る', table([['日'], ['クリック', 'n'], ['成約', 'n']], cl.map(([d, v], i) => [d, yen(v) + '回', sv[i][1] + '件']), '日別のクリックと成約'))}`)}<section class="s-sec"><h2>${{ item: '商品ごと', link: 'リンクごと' }[c.view] || '成約の一覧'}</h2>${all.length ? tbl : empty('この期間の成約はありません')}</section>` : empty('まだ成果はありません', '<p>紹介リンクからクリックや購入があると、ここに出ます</p>', btn({ label: '紹介中の商品・リンクへ', href: url('a-link') }))}
       <p class="u-note">無料オファーと2ティア報酬は、ここには入りません。合計は${link('報酬・お支払い', url('a-payments'))}で見られます</p>
       ${note('報酬が確定するまで', ['成約 → 未確定（返金を受け付ける期間）→ 確定 → 月末で締めて、翌々月25日にお支払い', '返金になった場合は取り消しになり、報酬は発生しません'])}`;
-  }, { input(el) { if (el.name === 'per') APP.$$('[data-range]').forEach(e => { e.hidden = el.value !== 'range'; }); } });
+  }, { input: perInput });
 
   /* A05 報酬・お支払い */
   const payBill = x => bill([[`商品の紹介（${x.n}件）`, y(x.goods)], x.off && [`無料オファーの紹介（${x.offN}登録）`, y(x.off)], x.tier && ['2ティア報酬', y(x.tier)], x.carry && ['前の月からの繰り越し', y(x.carry)], ['源泉徴収税（10.21%）', A.corp() ? '対象外（法人）' : minus(x.tax)], ['振込手数料', '¥0'], ['お支払い額', y(x.paid), 1]].filter(Boolean));
@@ -119,23 +118,23 @@ window.PAGES = window.PAGES || {};
 
   /* A06 登録情報・振込先 */
   page('a-profile', '登録情報・振込先', () => {
-    const bk = A.bank(), fr = A.fresh(), v = x => fr ? '' : x, b = x => bk && !fr ? x : '', m = Object.assign({ sale: 1, offer: 1, msg: 1 }, Store.af().mails); tbd('成約の速報は1件ごとか、まとめて送るか'); tbd('アフィリエイターだけの人の本人確認をいつ求めるか');
-    return `${top('登録情報・振込先')}${stats([['本人確認', fr ? '未提出' : '確認済み', fr ? link('書類を出す', ph('affid')) : ''], ['振込先', bk ? '登録済み' : '未登録'], ['インボイス登録番号', '未入力', '任意']])}
+    const bk = A.bank(), fr = A.fresh(), idn = fr && (Store.af().idn || Store.sel().idn), sb = Store.isSeller() && (!SEL.fresh() || Store.sel().idn), v = x => fr ? '' : x, m = Object.assign({ sale: 1, offer: 1, msg: 1 }, Store.af().mails); tbd('成約の速報は1件ごとか、まとめて送るか'); tbd('アフィリエイターだけの人の本人確認をいつ求めるか');
+    return `${top('登録情報・振込先')}${stats([['本人確認', idn ? '確認中' : fr ? '未提出' : '確認済み', fr && !idn ? link('書類を出す', url('a-identity')) : ''], ['振込先', bk ? '登録済み' : '未登録'], ['インボイス登録番号', '未入力', '任意（販売者と共通）']])}
       <form class="c-box" data-submit="a-info" novalidate><h2>アフィリエイターの情報</h2><div class="s-two">${field({ name: 'dname', label: '表示名', required: 1, value: 'ブログ研究所', hint: '販売者の画面で、アフィリエイターとして表示されます' })}${field({ name: 'kind', label: '個人・法人', required: 1, type: 'select', value: A.corp() ? 'c' : 'p', options: [['p', '個人・個人事業主'], ['c', '法人']], hint: '個人の方は、報酬から源泉徴収します' })}</div>${field({ name: 'site', label: '紹介に使うサイト・媒体', required: 1, rule: 's-url', value: v('https://blog.example.com'), ph: 'https://', sample: 'https://blog.example.com' })}${field({ name: 'inv', label: 'インボイス登録番号', optional: 1, rule: 's-inv', ph: 'T1234567890123', sample: 'T1234567890123' })}${btn({ label: '保存する', submit: true, testid: 'info-do' })}</form>
-      <form class="c-box" id="bank" data-submit="a-bank" novalidate><div class="s-box__h"><h2>報酬の振込先</h2>${bk ? status('登録済み', 'on') : status('未登録', 'wait')}</div><div class="s-two">${field({ name: 'bname', label: '金融機関', required: 1, value: b('○○銀行'), ph: '銀行名を検索', sample: '○○銀行' })}${field({ name: 'branch', label: '支店', required: 1, value: b('△△支店'), sample: '△△支店' })}${field({ name: 'btype', label: '口座の種類', required: 1, type: 'select', value: b('1'), options: [['', '選んでください'], ['1', '普通'], ['2', '当座']] })}${field({ name: 'bno', label: '口座番号', required: 1, rule: 'a-acct', mode: 'numeric', max: 7, value: b('0000000'), ph: '7桁の数字', sample: '0000000' })}</div>${field({ name: 'kana', label: '口座名義（カナ）', required: 1, value: b('サンプル メイギ'), sample: 'サンプル メイギ', hint: '本人確認の名義と同じ口座にしてください' })}${btn({ label: bk ? '振込先を変更する' : '振込先を登録する', submit: true, testid: 'bank-do' })}</form>
-      <form class="c-box" data-submit="a-mails" novalidate><h2>メールの受け取り</h2>${check({ name: 'sale', label: '成約の速報', checked: m.sale })}${check({ name: 'offer', label: '無料オファーの登録の速報', checked: m.offer })}${check({ name: 'msg', label: '販売者からのメッセージ', checked: m.msg })}<p class="u-note">お支払いや本人確認など、大事なお知らせは止められません</p>${btn({ label: '保存する', submit: true, variant: 'sub', testid: 'mails-do' })}</form>
+      <form class="c-box" id="bank" data-submit="a-bank" novalidate><div class="s-box__h"><h2>報酬の振込先</h2>${bk ? status('登録済み', 'on') : status('未登録', 'wait')}</div>${sb && !bk ? `<p>販売者として登録した振込先（○○銀行 △△支店）を、そのまま使えます　${act('販売者と同じ振込先にする', 'a-bank-same')}</p>` : ''}${bank(bk && !fr)}${btn({ label: bk ? '振込先を変更する' : '振込先を登録する', submit: true, testid: 'bank-do' })}</form>
+      <form class="c-box" id="mails" data-submit="a-mails" novalidate><h2>メールの受け取り</h2>${check({ name: 'sale', label: '成約の速報', checked: m.sale })}${check({ name: 'offer', label: '無料オファーの登録の速報', checked: m.offer })}${check({ name: 'msg', label: '販売者からのメッセージ', checked: m.msg })}<p class="u-note">お支払いや本人確認など、大事なお知らせは止められません</p>${btn({ label: '保存する', submit: true, variant: 'sub', testid: 'mails-do' })}</form>
       ${note('そのほかの手続き', [`登録の名義を別の人・法人へ変えるときは、${link('名義譲渡の手続き', url('a-transfer'))}へ`, Store.isSeller() ? `同じアカウントで販売者としても使えます。${link('販売者の画面へ', url('s-home'))}` : `同じアカウントで販売者としても登録できます。${link('販売をはじめる', url('start-seller'))}`])}`;
   });
 
   /* A10 名義譲渡 */
-  const picked = id => (document.getElementById('f-' + id) || { dataset: {} }).dataset.on;
+
   page('a-transfer', '名義譲渡の手続き', () => {
     tbd('名義譲渡の確認にかかる日数'); const back = up('登録情報・振込先', url('a-profile')), flow = '<p class="s-flow">流れ：① 申し込む → ② 名義譲渡合意書を郵送 → ③ Shelfyが書類を確認（不備があればお知らせ）→ ④ 名義を変更</p>';
     if (Store.af().trans) return `${back}${top('名義譲渡の手続き')}${alert('ok', '申し込みを受け付けました', '次は、名義譲渡合意書を郵送してください。書類が届くと、確認を始めます。')}${flow}<div class="c-btns">${btn({ label: '合意書のひな形をダウンロード', action: 'download', data: { f: '名義譲渡合意書.pdf' }, variant: 'sub' })}${btn({ label: 'ホームへ', href: url('a-home') })}</div>`;
     return `${back}${top('名義譲渡の手続き', '登録している名義を、別の個人・法人へ変える手続きです。表示名や振込先だけの変更は「登録情報・振込先」から行えます')}
       <form data-submit="a-transfer" novalidate>${box('いまの名義', `<div class="s-two">${field({ name: 'okind', label: '名義の区分', readonly: 1, value: '個人・個人事業主' })}${field({ name: 'oname', label: '名義（登録している名前・法人名）', readonly: 1, value: '山田 太郎' })}</div><p class="u-note">いまの登録内容が入っています</p>`)}
       ${box('新しい名義', `<div class="s-two">${field({ name: 'nkind', label: '名義の区分', required: 1, type: 'select', options: [['', '選んでください'], ['c', '法人'], ['p', '個人・個人事業主']] })}${field({ name: 'nname', label: '新しい名義（名前・法人名）', required: 1, ph: '例：合同会社ヤマダ', sample: '合同会社ヤマダ' })}<div class="c-field"><p class="s-lab">新しい名義の人の本人確認書類・登記簿<span class="c-tag c-tag--must">必須</span></p><div class="s-slot"><button type="button" class="s-drop" id="f-doc" data-label="本人確認書類・登記簿" data-action="s-pick"><b>ファイルを選ぶ</b><small>スマホで撮影も可</small></button><p class="c-field__e" id="f-doc-e"></p></div></div>${field({ name: 'sent', label: '名義譲渡合意書を郵送した日', type: 'date', hint: '送ったら入力' })}</div>`)}
-      ${flow}${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${ph('terms')}" target="_blank" rel="noopener">規約</a>と<a class="c-link" href="${ph('privacy')}" target="_blank" rel="noopener">プライバシーポリシー</a>に同意して申し込みます` })}${btn({ label: '申し込む', submit: true, testid: 'trans-do' })}</form>`;
+      ${flow}${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${url('terms')}" target="_blank" rel="noopener">規約</a>と<a class="c-link" href="${url('privacy')}" target="_blank" rel="noopener">プライバシーポリシー</a>に同意して申し込みます` })}${btn({ label: '申し込む', submit: true, testid: 'trans-do' })}</form>`;
   }, { check: () => [['f-doc', picked('doc') ? '' : '書類を選んでください']] });
 
   /* A07 無料オファー */
@@ -144,7 +143,7 @@ window.PAGES = window.PAGES || {};
     return `${top('無料オファーを紹介する', '登録1件ごとに報酬が出ます。購入につながらなくても報酬になります')}
       ${stop ? alert('warn', '山田コンテンツの無料オファーは、報酬の付与が止まっています', '販売者の前払い残高がなくなったためです。止まっている間の登録は、報酬になりません。') : ''}
       ${stats([['今月の登録', l.reduce((a, o) => a + o.n, 0) + '件'], ['今月の報酬見込み', y(A.offerPay()), '確定前']])}
-      ${table([['オファー'], ['販売者'], ['報酬', 'n'], ['今月の登録', 'n'], ['']], l.map(o => [o.id === 'o1' ? link(o.t, url('offer', { from: UI.here() })) : `<b>${o.t}</b>`, o.s, o.pay ? `1登録 ${y(o.pay)}` : 'なし', o.n || '—', o.stop ? status('報酬の付与を停止中', 'wait') : o.pay ? btn({ label: 'リンクを作る', action: 'open', data: { for: 'd-' + o.id }, size: 's', testid: 'offer-' + o.id }) : '報酬なし']), '無料オファー')}
+      ${table([['オファー'], ['販売者'], ['報酬', 'n'], ['今月の登録', 'n'], ['']], l.map(o => [link(o.t, url('offer', { id: o.id, from: UI.here() })), o.s, o.pay ? `1登録 ${y(o.pay)}` : 'なし', o.n || '—', o.stop ? status('報酬の付与を停止中', 'wait') : o.pay ? btn({ label: 'リンクを作る', action: 'open', data: { for: 'd-' + o.id }, size: 's', testid: 'offer-' + o.id }) : '報酬なし']), '無料オファー')}
       ${note('報酬にならないとき', ['販売者の前払い残高がなくなると、報酬の付与が止まります（この画面でお知らせします）', '同じ人の重複登録や、自分での登録は報酬になりません'])}
       ${l.filter(o => o.pay && !o.stop).map(o => dialog('d-' + o.id, '紹介リンク', `<p><b>${o.t}</b>（1登録 ${y(o.pay)}）</p>${copyRow(o.url, 'u-' + o.id)}<ul class="c-dots">${RULE.map(x => `<li>${x}</li>`).join('')}</ul>`, btn({ label: '閉じる', action: 'close', variant: 'sub' }))).join('')}`;
   });
@@ -176,7 +175,7 @@ window.PAGES = window.PAGES || {};
   /* A13 メッセージ */
   page('a-messages', 'メッセージ', () => {
     const l = A.messages();
-    return `${top('メッセージ', '紹介している商品の販売者からのお知らせと、やりとりです')}
+    return `${top('メッセージ', '紹介している商品の販売者からのお知らせと、やりとりです', A.made().length ? btn({ label: '販売者に送る', href: url('a-message-new'), variant: 'sub', testid: 'aff-ask' }) : '')}
       ${l.length ? table([['状態'], ['販売者'], ['件名'], ['届いた日'], ['']], l.map(m => [m.open ? status('新着', 'on') : m.back ? status('返事済み') : status('既読', 'off'), m.who, `<b>${esc(m.t)}</b>`, m.day, link('読む', url('a-message', { id: m.id }), { testid: 'msg-' + m.id })]), 'メッセージ') : empty('まだメッセージはありません', '<p>紹介している商品の販売者からお知らせが届くと、ここに出ます</p>')}
       <p class="u-note">メールで受け取るかどうかは、${link('登録情報・振込先', url('a-profile'))}で変えられます</p>`;
   });
@@ -186,7 +185,22 @@ window.PAGES = window.PAGES || {};
     const m = A.messages().find(x => x.id === (q().get('id') || 'm1')), back = up('メッセージ', url('a-messages')); if (!m) return `${back}${top('メッセージ')}${empty('このメッセージは見つかりませんでした', '', btn({ label: 'メッセージの一覧へ', href: url('a-messages') }))}`;
     if (m.open) Store.af({ read: Object.assign({}, Store.af().read, { [m.id]: m.got }) });   // 開いたら既読にする
     return `${back}${top(m.t)}${box('', dl([['相手', m.who + '（販売者）'], ['商品', m.p ? link(DATA.product(m.p).name, url('a-link', { id: m.p })) : '—']]))}
-      <ol class="s-talk">${m.l.map(([w, t, b, f]) => `<li class="s-talk--${w === 'me' ? 'you' : 'me'}"><p><b>${w === 'me' ? m.who : 'ブログ研究所（あなた）'}</b><small>${t}</small></p><p>${esc(b).replace(/\n/g, '<br>')}</p>${f ? `<p>${act('📎 ' + f, 'download', { f })}</p>` : ''}</li>`).join('')}</ol>
-      <form class="c-box" data-submit="a-reply" data-id="${m.id}" novalidate><h2>返事を書く</h2>${field({ name: 'body', label: '返事', required: 1, type: 'textarea', ph: '返事を書いてください', sample: 'ご連絡ありがとうございます。新しいバナーを使って紹介します。' })}<div class="c-field"><p class="s-lab">ファイル<span class="c-tag">任意</span></p><button type="button" class="s-drop s-drop--s" id="f-att" data-action="s-pick"><b>ファイルを選ぶ</b><small>画像・PDF（10MBまで）</small></button></div>${btn({ label: '返事を送る', submit: true, testid: 'reply' })}<p class="u-note">返事は、この販売者だけに届きます</p></form>`;
+      ${talk(m.l, 'you', ['ブログ研究所（あなた）', esc(m.who)])}
+      <form class="c-box" data-submit="a-reply" data-id="${m.id}" novalidate><h2>返事を書く</h2>${field({ name: 'body', label: '返事', required: 1, type: 'textarea', ph: '返事を書いてください', sample: 'ご連絡ありがとうございます。新しいバナーを使って紹介します。' })}${attach()}${btn({ label: '返事を送る', submit: true, testid: 'reply' })}<p class="u-note">返事は、この販売者だけに届きます</p></form>`;
+  });
+
+  /* A15 本人確認の書類を出す。販売者で確認が済んでいれば要らない */
+  page('a-identity', '本人確認の書類を出す', () => {
+    const back = up('登録情報・振込先', url('a-profile')), sent = A.fresh() ? Store.af().idn || Store.sel().idn : 0; tbd('アフィリエイターだけの人の本人確認をいつ求めるか'); tbd('本人確認の外部サービスは第2フェーズ');
+    if (!A.fresh()) return `${back}${top('本人確認の書類を出す')}${alert('ok', '本人確認は済んでいます', '販売者として確認が済んでいるため、アフィリエイターの書類は要りません。')}<div class="c-btns">${btn({ label: '登録情報・振込先へ', href: url('a-profile') })}</div>`;
+    return `${back}${top('本人確認の書類を出す', '報酬を受け取るために必要です。確認には2〜3営業日かかります')}${sent ? alert('ok', '書類を受け付けました', '確認が終わるとメールでお知らせします。') + `<div class="c-btns">${btn({ label: '登録情報・振込先へ', href: url('a-profile') })}</div>` : `<form data-submit="a-identity" novalidate>${box('本人確認の書類', papers())}${btn({ label: '書類を出す', submit: true, testid: 'id-send' })}</form>`}
+      ${note('本人確認について', ['販売者としても使うときは、同じ書類で確認します。もう一度出す必要はありません', '振込先の口座は、本人確認と同じ名義にしてください'])}`;
+  }, { check: () => (document.getElementById('f-front') ? [['f-front', picked('front') ? '' : '書類の表面を選んでください']] : []) });
+
+  /* A16 販売者に送る */
+  page('a-message-new', '販売者に送る', () => {
+    const l = A.made(), back = up('メッセージ', url('a-messages'));
+    if (!l.length) return `${back}${top('販売者に送る')}${empty('まだ紹介している商品はありません', '<p>紹介リンクを作った商品の販売者に、メッセージを送れます</p>', btn({ label: '紹介する商品を探す', href: url('a-find') }))}`;
+    return `${back}${top('販売者に送る', '紹介している商品について、販売者に質問や相談ができます')}<form class="c-box" data-submit="a-ask" novalidate>${field({ name: 'item', label: '商品（販売者）', required: 1, type: 'select', value: l.includes(q().get('id')) ? q().get('id') : '', options: [['', '選んでください']].concat(l.map(p => [p, `${DATA.product(p).name}（${DATA.sellers[DATA.product(p).seller].name}）`])) })}${field({ name: 'subj', label: '件名', required: 1, max: 60, ph: '例：紹介文の確認のお願い', sample: '紹介文の確認のお願い' })}${field({ name: 'body', label: '本文', required: 1, type: 'textarea', ph: '本文を書いてください', sample: '紹介文に受講者の声を引用してもよいですか。' })}${attach()}${btn({ label: '送る', submit: true, testid: 'ask-do' })}<p class="u-note">相手の「メッセージ」の画面とメールに届きます。あなたのメールアドレスは相手に表示されません</p></form>`;
   });
 })();

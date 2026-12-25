@@ -1,14 +1,18 @@
 /* ===== カート〜購入完了 ===== */
 (function () {
-  const { esc, yen, q, url, btn, link, act, product, head, title, crumbs, field, check, alert, tbd, empty, dl, status, dialog, stepper, STEPS, ph } = UI;
+  const { esc, yen, q, url, btn, link, act, product, head, title, crumbs, field, check, alert, tbd, empty, dl, status, dialog, stepper, STEPS } = UI;
   const P = window.PAGES;
   const sum = ids => ids.reduce((a, id) => a + DATA.product(id).price, 0);
   const step = (n, body) => `${stepper(STEPS, n)}<div class="l-wrap l-wrap--c">${body}</div>`;
   const picks = (ids, add) => `<section class="p-picks"><h2>${add ? 'この商品と一緒に選ばれている教材' : '関連するおすすめ教材'}</h2><p class="u-note">商品ページは別ウィンドウで開きます</p><ul>${['p12', 'p13', 'p14'].filter(id => !ids.includes(id) || add).map(id => product(id, { variant: 'pick', add, inCart: ids.includes(id) })).join('')}</ul></section>`;
+  // 分割払いは、今日のお支払いと残りを分けて出す（割り切れない分は初回に足す）
+  const split = ids => { const p = DATA.product(ids[0]); return p.times ? SEL.split({ times: p.times, price: p.price }) : null; };
+  const splitNote = x => `毎月17日に、残り${x.n - 1}回（¥${yen(x.rest)}ずつ）を自動でお支払いします。途中で解約はできません。`;
   // 右側の注文内容
   function summary(ids, foot, month) {
+    const sp = split(ids);
     return `<aside class="p-sum" aria-label="注文内容"><h2>注文内容（${ids.length}点）</h2><ul>${ids.map(id => { const p = DATA.product(id); return `<li>${link(p.name, url('product', { id }), { blank: true })}<span>${month ? '月額' : ''}¥${yen(p.price)}</span></li>`; }).join('')}</ul>
-      <p class="p-sum__t"><span>${month ? '今日のお支払い' : '合計'}（税込）</span><b data-testid="total">¥${yen(sum(ids))}</b></p>${month ? `<p class="u-note">次回から：毎月17日に ¥${yen(sum(ids))} を自動でお支払い。解約はマイページの「継続課金」から。次回の更新日で止まります。</p>` : ''}${foot}</aside>`;
+      <p class="p-sum__t"><span>${month ? '今日のお支払い' : '合計'}（税込）</span><b data-testid="total">¥${yen(sum(ids))}</b></p>${sp ? `<p class="p-sum__t"><span>今日のお支払い（1／${sp.n}回）</span><b data-testid="first">¥${yen(sp.first)}</b></p><p class="u-note">${splitNote(sp)}</p>` : ''}${month ? `<p class="u-note">次回から：毎月17日に ¥${yen(sum(ids))} を自動でお支払い。解約はマイページの「継続課金」から。次回の更新日で止まります。</p>` : ''}${foot}</aside>`;
   }
   const noOrder = () => empty('手続き中の商品がありません', '<p>注文が終わっているか、カートが空です。</p>', btn({ label: 'カートを見る', href: url('cart') }) + (Store.get().orders.length ? btn({ label: '購入履歴を見る', href: url('orders'), variant: 'sub' }) : btn({ label: '商品を探す', href: url('list'), variant: 'sub' })));
 
@@ -32,7 +36,7 @@
         <div class="c-box c-box--in"><h3>インフォトップをご利用だった方</h3><p>Shelfyは、インフォトップとは別のサービスです。インフォトップのIDではログインできないので、新しく会員登録してください。</p></div></section>
       <section class="c-box"><h2>はじめての方は会員登録</h2><p>購入した商品はマイページでいつでも受け取れます。登録は無料です。</p><form data-submit="register" novalidate>
         ${field({ name: 'name', label: 'お名前', required: 1, ph: '山田 太郎' })}${field({ name: 'mail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${field({ name: 'pass', label: 'パスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上' })}
-        ${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${ph('terms')}" target="_blank" rel="noopener">利用規約</a>と<a class="c-link" href="${ph('privacy')}" target="_blank" rel="noopener">個人情報の取り扱い</a>に同意する` })}
+        ${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${url('terms')}" target="_blank" rel="noopener">利用規約</a>と<a class="c-link" href="${url('privacy')}" target="_blank" rel="noopener">個人情報の取り扱い</a>に同意する` })}
         ${btn({ label: '登録して進む', submit: true, block: true, testid: 'register-submit' })}</form></section></div></div>`;
   } };
 
@@ -51,35 +55,35 @@
       <p>${link('パスワードを忘れた方', url('password-reset'))}</p><p>インフォトップのIDではログインできません。はじめての方は、${link('会員登録', url('auth', { next }))}をしてください。</p></div>`;
   } };
   /* B12 パスワードの再設定 */
-  P['password-reset'] = { title: 'パスワードの再設定', render: () => `<div class="l-wrap l-wrap--s"><h1>パスワードの再設定</h1><p>登録したメールアドレスに、再設定のリンクを送ります</p>${q().get('done') === '1' ? alert('ok', 'メールを送りました', '届いたメールのリンクを30分以内に開いてください。届かないときは迷惑メールのフォルダも見てください。') + `<p>${link('ログインに戻る', url('login'))}　${link('もう一度送る', url('password-reset'))}</p>`
+  P['password-reset'] = { title: 'パスワードの再設定', render: () => `<div class="l-wrap l-wrap--s"><h1>パスワードの再設定</h1><p>登録したメールアドレスに、再設定のリンクを送ります</p>${q().get('done') === '1' ? alert('ok', 'メールを送りました', '届いたメールのリンクを30分以内に開いてください。届かないときは迷惑メールのフォルダも見てください。') + `<p>${link('ログインに戻る', url('login'))}　${link('もう一度送る', url('password-reset'))}</p><div class="c-outside"><p>ここから先は、届いたメールの中の操作です</p>${btn({ label: '（モック用）メールのリンクを開く', href: url('password-new'), variant: 'sub', testid: 'to-new' })}</div>`
     : `<form class="c-box" data-submit="to-done" novalidate>${field({ name: 'mail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${btn({ label: 'リンクを送る', submit: true, block: true })}</form><p>${link('ログインに戻る', url('login'))}</p>`}</div>` };
 
   /* B13 お支払い */
   P.payment = { title: 'お支払い', shell: 'checkout', guard: 'auth', render() {
     const c = Store.get().checkout; if (!c) return step(2, `<h1>お支払い</h1>${noOrder()}`);
-    const month = c.src === 'sub', m = (v, t, s, more = '') => `<div class="p-pay${c.method === v ? ' is-on' : ''}"><label><input type="radio" name="method" value="${v}"${c.method === v ? ' checked' : ''}${v === 'x' ? ' disabled' : ''} data-change="method"><span><b>${t}</b><small>${s}</small></span></label>${more}</div>`;
+    const month = c.src === 'sub', sp = split(c.items), m = (v, t, s, more = '') => `<div class="p-pay${c.method === v ? ' is-on' : ''}"><label><input type="radio" name="method" value="${v}"${c.method === v ? ' checked' : ''}${v === 'x' ? ' disabled' : ''} data-change="method"><span><b>${t}</b><small>${s}</small></span></label>${more}</div>`;
     return step(2, `${q().get('state') === 'carderror' ? alert('error', 'このカードではお支払いできませんでした', 'カード会社で止められている可能性があります。別のカードか、ほかの支払い方法を選んでください') : ''}
       <form class="l-two" data-submit="to-confirm" novalidate><div><h1>お支払い</h1>
         <section class="p-block"><div class="p-block__h"><h2>購入者</h2>${link('変更', url('account', { from: 'payment.html' }))}</div><p>山田 太郎<br>yamada@example.com（購入完了メールと受け取りの案内が届きます）</p></section>
         <section class="p-block" role="radiogroup" aria-labelledby="pay-h"><div class="p-block__h"><h2 id="pay-h">支払い方法</h2>${tbd('決済方式の決定後に反映')}</div>
           ${m('card', 'クレジットカード', 'すぐに受け取れます', c.method === 'card' ? '<div class="c-outside"><p>カード番号と有効期限は、決済会社の画面で入力します（モックでは入力しません）</p><p>見本のカード：VISA ****1234</p></div>' : '')}
-          ${month ? `<p class="u-note">月額の商品は、クレジットカードでお支払いいただけます${tbd('月額の商品で使える支払い方法は要確認（今はカードのみの想定）')}</p>` : m('b', '支払い方法B（例：コンビニ・銀行振込など）', '入金が確認できてから受け取れます') + m('x', '支払い方法C', 'まだ決まっていないため選べません')}</section>
+          ${month || sp ? `<p class="u-note">${sp ? '分割払い' : '月額'}の商品は、クレジットカードでお支払いいただけます${tbd('月額の商品で使える支払い方法は要確認（今はカードのみの想定）')}</p>` : m('b', '支払い方法B（例：コンビニ・銀行振込など）', '入金が確認できてから受け取れます') + m('x', '支払い方法C', 'まだ決まっていないため選べません')}</section>
         <section class="c-box c-box--in"><h2>購入前にご確認ください</h2><ul class="c-dots"><li>デジタル商品のため、受け取り後の返品はできません（返金条件は各商品ページに記載）</li><li>販売者の${link('特定商取引法に基づく表記', url('seller', { id: DATA.product(c.items[0]).seller }, 'law'), { blank: true })}</li><li>領収書は購入後、マイページから発行できます</li></ul></section>
-        ${check({ name: 'agree', required: 1, checked: c.agree, change: 'agree', html: `上記と<a class="c-link" href="${ph('terms')}" target="_blank" rel="noopener">利用規約</a>に同意して購入する` })}</div>
+        ${check({ name: 'agree', required: 1, checked: c.agree, change: 'agree', html: `上記と<a class="c-link" href="${url('terms')}" target="_blank" rel="noopener">利用規約</a>に同意して購入する` })}</div>
         ${summary(c.items, btn({ label: '確認画面へ進む', submit: true, block: true, testid: 'to-confirm' }) + '<p class="u-note">まだ支払いは確定しません。次の画面で「注文を確定する」を押すと確定します。</p>', month)}</form>`);
   } };
 
   /* B14 ご注文内容の確認（WFどおり、通常のヘッダーと5段階の表示）*/
   P.confirm = { title: 'ご注文内容の確認', guard: 'auth', render() {
     const c = Store.get().checkout; if (!c) return `<div class="l-wrap l-wrap--c"><h1>ご注文内容の確認</h1>${noOrder()}</div>`;
-    const first = DATA.product(c.items[0]), month = c.src === 'sub';
+    const first = DATA.product(c.items[0]), month = c.src === 'sub', sp = split(c.items);
     const block = (t, h, b) => `<section class="c-box"><div class="p-block__h"><h2>${t}</h2>${h ? link('変更する', h) : ''}</div>${b}</section>`;
     return `${stepper(['カート', 'ログイン', 'お支払い', '確認', '完了'], 3)}<div class="l-wrap l-wrap--c"><h1>ご注文内容の確認</h1>${alert('info', 'まだ注文は確定していません', '内容を確かめて「注文を確定する」を押してください。')}
       <div class="l-two"><div>${block('ご注文の商品', c.src === 'cart' ? url('cart') : url('product', { id: first.id }), `<ul class="c-lines">${c.items.map(id => product(id, { variant: 'line', note: '購入後すぐ見られます' })).join('')}</ul>`)}
-        ${block('お支払い方法', url('payment'), `<p>${c.method === 'card' ? 'クレジットカード　VISA ****1234（一括）' : '支払い方法B（入金が確認できてから受け取れます）'}</p>`)}
+        ${block('お支払い方法', url('payment'), `<p>${c.method === 'card' ? 'クレジットカード　VISA ****1234（' + (sp ? `分割払い・${sp.n}回` : month ? '毎月' : '一括') + '）' : '支払い方法B（入金が確認できてから受け取れます）'}</p>`)}
         ${block('ご購入者', url('account', { from: 'confirm.html' }), dl([['お名前', '山田 太郎'], ['メールアドレス', 'yamada@example.com']]))}
         ${block('ご確認ください', '', `<ul class="c-dots"><li>デジタル商品のため、購入後のキャンセルはできません（返金の条件は各商品ページ）</li><li>販売者は${esc(DATA.sellers[first.seller].name)}${c.items.length > 1 ? 'ほか' : ''}です（${link('特定商取引法に基づく表記', url('seller', { id: first.seller }, 'law'), { blank: true })}）</li><li>領収書はマイページからいつでも発行できます</li></ul>`)}</div>
-        <form class="p-sum p-sum--fix" data-submit="place" novalidate><h2>お支払い</h2>${dl([[`商品（${c.items.length}点）`, '¥' + yen(sum(c.items)) ], ['手数料', '¥0']])}<p class="p-sum__t"><span>${month ? '今日の' : ''}お支払い合計（税込）</span><b data-testid="total">¥${yen(sum(c.items))}</b></p>
+        <form class="p-sum p-sum--fix" data-submit="place" novalidate><h2>お支払い</h2>${dl([[`商品（${c.items.length}点）`, '¥' + yen(sum(c.items)) ], ['手数料', '¥0']])}<p class="p-sum__t"><span>${month || sp ? '今日の' : ''}お支払い${sp ? '' : '合計'}（税込）</span><b data-testid="total">¥${yen(sp ? sp.first : sum(c.items))}</b></p>${sp ? `<p class="u-note">${splitNote(sp)}</p>` : ''}
           ${month ? '<p class="u-note">次回から毎月17日に自動でお支払い</p>' : ''}${check({ name: 'ok', required: 1, checked: true, label: '上の内容と、利用規約・返金の条件に同意します' })}${btn({ label: '注文を確定する', submit: true, variant: 'buy', block: true, testid: 'place' })}<p>${link('‹ お支払い方法に戻る', url('payment'), { testid: 'back-payment' })}</p></form></div>${picks(c.items, false)}</div>`;
   } };
 
@@ -89,8 +93,8 @@
     if (!o) return step(3, `<h1>購入完了</h1>${empty('注文が見つかりません', '', btn({ label: '購入履歴を見る', href: url('orders') }))}`);
     const wait = o.status === 'wait', verb = p => ({ video: '視聴する', audio: 'ダウンロード', pdf: 'ダウンロード', sub: '最新号を読む', member: '会員用ページへ' }[p.format]);
     return step(3, `<div class="p-done">${UI.icon(wait ? 'receipt' : 'review', 'c-icon--done')}<h1>${wait ? 'ご注文を受け付けました（入金待ち）' : 'ご購入ありがとうございます'}</h1><p>注文番号：<b data-testid="order-id">${esc(o.id)}</b><br>確認メールを yamada@example.com に送りました</p></div>
-      <section class="c-box">${wait ? `<h2>お振込み先</h2>${dl([['金額', '¥' + yen(o.total) + '（振込手数料はご負担ください）'], ['振込先', '○○銀行 △△支店 普通 1234567　シェルフィ（カ'], ['振込名義', `注文番号の数字「${o.id.slice(-6)}」をお名前の前に付けてください`], ['期限', '2026/12/22（期限を過ぎると注文を取り消します）']])}${tbd('振込先・期限は決済方式の決定後に反映')}<p>入金が確認でき次第、マイページで受け取れるようになります。</p>`
-        : `<h2>購入した商品</h2><ul class="c-lines">${o.items.map(id => { const p = DATA.product(id); return `<li class="c-line"><span class="c-line__pic">${UI.cover(p)}</span><span class="c-line__t"><small>${DATA.formats[p.format]}</small><b>${esc(p.name)}</b></span>${btn({ label: verb(p), href: p.format === 'member' ? ph('member') : url('receive', { id }), size: 's', testid: 'receive-' + id })}</li>`; }).join('')}</ul>`}</section>
+      <section class="c-box">${wait ? `<h2>お振込み先</h2>${dl([['金額', '¥' + yen(o.total) + '（振込手数料はご負担ください）'], ['振込先', '○○銀行 △△支店 普通 1234567　シェルフィ（カ'], ['振込名義', `注文番号の数字「${o.id.slice(-6)}」をお名前の前に付けてください`], ['期限', '2026/12/24（期限を過ぎると注文を取り消します）']])}${tbd('振込先・期限は決済方式の決定後に反映')}<p>入金が確認でき次第、マイページで受け取れるようになります。</p>`
+        : `<h2>購入した商品</h2><ul class="c-lines">${o.items.map(id => { const p = DATA.product(id); return `<li class="c-line"><span class="c-line__pic">${UI.cover(p)}</span><span class="c-line__t"><small>${DATA.formats[p.format]}</small><b>${esc(p.name)}</b></span>${btn({ label: verb(p), href: url('receive', { id }), size: 's', testid: 'receive-' + id })}</li>`; }).join('')}</ul>`}</section>
       <div class="c-btns">${btn({ label: 'マイページへ', href: url('mypage'), testid: 'to-mypage' })}${wait ? '' : btn({ label: '領収書を発行する', href: url('orders'), variant: 'sub' })}${btn({ label: '買い物を続ける', href: 'top.html', variant: 'sub' })}</div>`);
   } };
 })();

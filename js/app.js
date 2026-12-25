@@ -10,6 +10,8 @@
     Store.prepare(u0.get('as'), u0.get('seed')); u0.delete('as'); u0.delete('seed');
     history.replaceState(null, '', location.pathname.split('/').pop() + (u0.toString() ? '?' + u0 : '') + location.hash);
   }
+  // 役割の枠で開く画面（お問い合わせ・お知らせ・通知）
+  if (UI.BYP.includes(name) && UI.byNow()) page.shell = UI.byNow();
   // 2. ログインが必要な画面（販売者の画面は、販売をはじめた人だけ）
   if (page.guard === 'seller' && Store.get().user && !Store.isSeller()) { location.replace(url('start-seller')); return; }
   if (page.guard === 'aff' && Store.get().user && !Store.isAff()) { location.replace(url('start-affiliate')); return; }
@@ -99,6 +101,7 @@
     focus: (el, e) => { e.preventDefault(); const t = document.getElementById(el.dataset.for); t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center' }); },
     toast: el => toast(el.dataset.t),
     download: el => toast(`「${el.dataset.f}」のダウンロードを始めました（モックのため、ファイルは保存されません）`),
+    's-pick': el => { el.dataset.on = '1'; el.classList.add('is-on'); $('small', el).textContent = '✓ 選びました（モックのため、見本が入ります）'; if (document.getElementById(el.id + '-e')) setErr(el, ''); },
     print: () => window.print(),
     play: el => { const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.dataset.t = el.dataset.t || el.textContent; el.textContent = on ? '⏸ 表示中（押すと止まります）' : el.dataset.t; },
     shelf: el => { const s = document.getElementById(el.dataset.for); s.scrollBy({ left: +el.dataset.dir * s.clientWidth * .8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },

@@ -11,7 +11,7 @@
     's-first': [v => whole(between(1, 500000))(v) && n(v) <= n(F().price), '毎月の価格より安い金額を、数字で入れてください'],
     's-rate': [between(0, 50), '紹介報酬は50%までにしてください'], 's-tier': [between(0, 10), '0〜10の数字で入れてください'],
     's-special': [v => { const i = S.item($('#f-item').value); return n(v) > n(i.rate) && n(v) <= 100 - S.FEE * 100 - (n(i.tier) || 2); }, '通常の率より高く、上限までの数字で入れてください'],
-    's-wd': [whole(v => n(v) >= 1 && n(v) <= 18800), '残高の範囲の金額を、数字で入れてください'], 's-inv': [/^T\d{13}$/, 'Tと13桁の数字で入力してください'],
+    's-wd': [whole(v => n(v) >= 1 && n(v) <= S.deposit()), '残高の範囲の金額を、数字で入れてください'], 's-acct': [/^\d{7}$/, '7桁の数字で入れてください（7桁に足りないときは、先頭に0を付けます）'], 's-dep': [whole(between(5000, 500000)), '5,000円〜50万円の範囲で、数字で入れてください'], 's-pay': [whole(between(0, 10000)), '0〜10,000の数字で入れてください'], 's-inv': [/^T\d{13}$/, 'Tと13桁の数字で入力してください'],
     's-url': [/^https?:\/\/\S+\.\S+/, 'https:// から始まるURLを入れてください'], 's-yt': [/^https:\/\/(www\.youtube\.com|youtu\.be)\/\S+/, 'YouTubeのURL（https://www.youtube.com/ など）を入れてください']
   });
   const lost = () => { toast('保存できませんでした。もう一度お試しください'); };
@@ -72,20 +72,25 @@
   CHG['s-year'] = el => { const p = UI.q(); p.set('y', el.value); history.replaceState(null, '', 's-sales.html?' + p); rerender('[data-change=s-year]'); };
 
   /* 登録と設定 */
-  ACT['s-pick'] = b => { b.dataset.on = '1'; b.classList.add('is-on'); $('small', b).textContent = '✓ 選びました（モックのため、見本が入ります）'; const e = document.getElementById(b.id + '-e'); if (e) APP.setErr(b, ''); };
   SUB['s-law'] = (f, b) => { if (valid(f)) run(b, () => { const first = !S.lawDone(); sel(first ? { law: 1 } : { lawChk: 1 }); if (first) { flash('特商法の表記を登録しました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('変更を受け付けました'); } }); };
   SUB['s-identity'] = (f, b) => { if (valid(f)) run(b, () => { sel({ idn: 1 }); if (S.fresh()) { flash('書類と口座を受け付けました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('書類と口座を受け付けました'); } }); };
   SUB['s-transfer'] = (f, b) => { if (valid(f)) run(b, () => { sel({ trans: 1 }); redo('h1'); scrollTo(0, 0); }); };
   ACT['s-disc'] = b => run(b, () => { own('disc', 'd1', b.dataset.how); redo('h1', b.dataset.how === 'self' ? '開示しました' : 'Shelfyに任せました'); });
 
   /* 集客 */
-  SUB['s-wd'] = (f, b) => { if (valid(f)) run(b, () => { sel({ wd: n(f.amount.value) }); redo('h1', '払い戻しを申請しました'); }); };
-  ACT['s-wd-cancel'] = b => run(b, () => { sel({ wd: 0 }); redo('h1', '申請を取り下げました'); });
+  SUB['s-wd'] = (f, b) => { if (valid(f)) run(b, () => { sel({ wd: (sel().wd || 0) + n(f.amount.value), wdNow: n(f.amount.value) }); redo('h1', '払い戻しを申請しました'); }); };
+  ACT['s-wd-cancel'] = b => run(b, () => { sel({ wd: 0, wdNow: 0 }); redo('h1', '申請を取り下げました'); });
   ACT['s-gift-open'] = b => { const x = S.gifts().find(g => g.id === b.dataset.id), d = $('#d-gift'), f = $('form', d); f.reset(); d.dataset.id = x ? x.id : ''; $('h2', d).textContent = x ? '特典を直す' : '特典を付ける'; if (x) { f.gp.value = x.p; f.gt.value = x.t; f.gb.value = x.b; } d.showModal(); };
   SUB['s-gift'] = (f, b) => { if (!valid(f)) return; const id = $('#d-gift').dataset.id, l = S.gifts().slice(), x = { id: id || 'g' + Date.now(), t: f.gt.value.trim(), p: f.gp.value, b: f.gb.value.trim(), n: S.fresh() ? 0 : 412 };
     if (l.filter(g => g.p === x.p && g.id !== id).length >= 5) { APP.setErr(f.gp, '1つの商品に付けられる特典は5件までです'); return; } run(b, () => { sel({ gifts: id ? l.map(g => g.id === id ? x : g) : [x].concat(l) }); redo('h1', '特典を保存しました'); }); };
   ACT['s-gift-del'] = b => run(b, () => { const l = S.gifts(), i = l.findIndex(g => g.id === b.dataset.id); sel({ gifts: l.filter((g, j) => j !== i) }); redo('h1', `「${l[i].t}」を消しました`); });
-  SUB['s-note'] = (f, b) => { if (!valid(f)) return; run(b, () => { const at = f.nd.value; sel({ notes: [[at ? at.slice(5, 10).replace('-', '/') : '12/17', f.nt.value.trim(), f.nto.selectedOptions[0].textContent, '—', at ? '予約' : '配信済み']].concat(sel().notes || []) }); redo('h1', at ? 'お知らせを予約しました' : 'お知らせを配信しました'); }); };
+  SUB['s-note'] = (f, b) => { if (!valid(f)) return; run(b, () => { const at = f.nd.value; sel({ notes: [[at ? at.slice(5, 10).replace('-', '/') : '12/17', f.nt.value.trim(), f.nto.selectedOptions[0].textContent, '—', at ? '予約' : '配信済み', f.nto.value, f.nb.value.trim().slice(0, 2000)]].concat(sel().notes || []) }); redo('h1', at ? 'お知らせを予約しました' : 'お知らせを配信しました'); }); };
+
+  SUB['s-offer'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id || 'f' + Date.now(), x = { id, t: f.ot.value.trim().slice(0, 60), g: f.og.value, b: f.ob.value.trim().slice(0, 1000), pay: n(f.pay.value) || 0 }, l = sel().offers || []; sel({ offers: l.some(o => o.id === id) ? l.map(o => o.id === id ? x : o) : [x].concat(l) }); flash('無料オファーを審査に出しました'); go(url('s-offers')); }); };
+  SUB['s-dep'] = (f, b) => { if (valid(f)) run(b, () => { const v = n(f.dep.value); sel({ dep: (sel().dep || 0) + v, deps: [[v, S.deposit() + v]].concat(sel().deps || []) }); flash('入金を確認しました。残高に反映しています'); go(url('s-offers')); }); };
+  SUB['s-ad'] = (f, b) => { if (valid(f)) run(b, () => { sel({ ads: [[f.item.value, f.slot.value, f.from.value, f.weeks.value]].concat(sel().ads || []) }); flash('広告を申し込みました。結果はメールでお知らせします'); go(url('s-ads')); }); };
+  SUB['s-material'] = (f, b) => { if (!valid(f)) return; const m = f.mname.value.trim().slice(0, 40); if (S.mats().includes(m)) { APP.setErr(f.mname, '同じ名前の素材があります'); f.mname.focus(); return; } run(b, () => { sel({ mats: S.mats().concat(m), matx: Object.assign({}, sel().matx, { [m]: { size: f.size.value, p: f.item.value } }) }); flash('素材を追加しました'); go(url('s-affiliates')); }); };
+  SUB['s-mails'] = (f, b) => run(b, () => { sel({ mails: Object.fromEntries(['order', 'msg', 'offer', 'aff'].map(k => [k, f[k].checked])) }); toast('保存しました'); });
 
   /* アフィリエイター */
   CHG['s-who'] = el => { S.patch(el.dataset.id, el.value === 'none' ? { aff: false } : { aff: true, who: el.value }); redo(`[data-change=s-who][data-id="${el.dataset.id}"]`, '紹介できる人を変えました'); };
@@ -93,10 +98,10 @@
   SUB['s-special'] = (f, b) => { if (valid(f)) run(b, () => { own('spec', f.dataset.id + '-' + f.item.value, { rate: String(n(f.sp.value)), end: f.end.value, memo: f.memo.value.trim() }); flash('特別報酬を設定しました'); go(url('s-affiliate', { id: f.dataset.id })); }); };
   ACT['s-special-del'] = b => run(b, () => { own('spec', b.dataset.id + '-' + b.dataset.item, null); flash('特別報酬を取り消しました'); go(url('s-affiliate', { id: b.dataset.id })); });
   SUB['s-reward'] = (f, b) => { ED.collect(); if (valid(f)) run(b, () => { const c = F(); S.patch(c.id, { rate: String(n(c.rate)), tier: c.tier, ups: c.ups, aff: c.who !== 'none', who: c.who === 'none' ? 'all' : c.who }); flash('紹介報酬を保存しました'); go(url('s-affiliates')); }); };
-  ACT['s-mat-del'] = b => run(b, () => { sel({ mats: (sel().mats || ['バナーA（青）', 'バナーB（正方形）']).filter(m => m !== b.dataset.m) }); redo('h1', '素材を削除しました'); });
+  ACT['s-mat-del'] = b => run(b, () => { sel({ mats: S.mats().filter(m => m !== b.dataset.m) }); redo('h1', '素材を削除しました'); });
 
   /* メッセージ */
-  SUB['s-reply'] = (f, b) => { if (valid(f)) run(b, () => { const at = $('#f-att').dataset.on ? '添付ファイル.pdf' : ''; if (!f.dataset.id) { flash('購入者にメッセージを送りました'); go(url('s-order', { id: f.dataset.order })); return; } const l = (sel().reply || {})[f.dataset.id] || []; own('reply', f.dataset.id, l.concat([['me', '12/17 18:00', f.body.value.trim().slice(0, 2000), at, Date.now()]])); redo('h1', '返事を送りました'); }); };
+  SUB['s-reply'] = (f, b) => { if (valid(f)) run(b, () => { const at = $('#f-att').dataset.on ? '添付ファイル.pdf' : ''; if (!f.dataset.id) { const o = S.order(f.dataset.order), t = Date.now(); sel({ direct: [{ id: 'd' + t, from: 'buyer', order: o.id, who: o.who, p: o.p, t: f.subj.value.trim().slice(0, 60), l: [['me', '12/17 18:00', f.body.value.trim().slice(0, 2000), at, t]] }].concat(sel().direct || []) }); flash('購入者にメッセージを送りました'); go(url('s-order', { id: o.id })); return; } const l = (sel().reply || {})[f.dataset.id] || []; own('reply', f.dataset.id, l.concat([['me', '12/17 18:00', f.body.value.trim().slice(0, 2000), at, Date.now()]])); redo('h1', '返事を送りました'); }); };
   ACT['s-mail-save'] = b => { const f = b.closest('form'); sel({ mail: { subj: f.subj.value, body: f.body.value } }); toast('下書きを保存しました'); };
   SUB['s-mail'] = (f, b) => { if (valid(f)) run(b, () => { const to = f.to.value, who = to === 'all' ? '紹介している人全員' : to === 'one' ? f.tone.selectedOptions[0].textContent : f.titem.selectedOptions[0].textContent.replace(/（.*/, '') + 'を紹介している人'; sel({ mail: null, sent: [['12/17', f.subj.value.trim(), who, '0人', f.body.value.trim().slice(0, 2000), 't' + Date.now(), S.affs().filter(a => to === 'all' || (to === 'one' ? a.id === f.tone.value : a.by.some(x => x.p === f.titem.value))).map(a => a.id)]].concat(sel().sent || []) }); flash('メッセージを送りました'); go(url('s-messages', { kind: 'sent' })); }); };
 })();

@@ -1,12 +1,12 @@
 /* ===== 販売者：ホーム・商品・注文・売上・登録と設定・集客 ===== */
 window.PAGES = window.PAGES || {};
 (function () {
-  const { esc, yen, q, url, btn, link, act, field, check, alert, tbd, empty, status, tabs, dialog, dl, ph } = UI, S = SEL, P = window.PAGES;
-  const { table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager } = SUI;
+  const { esc, yen, q, url, btn, link, act, field, check, alert, tbd, empty, status, tabs, dialog, dl } = UI, S = SEL, P = window.PAGES;
+  const { table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, period, range, perInput, slot, picked, papers, bank } = SUI;
   const page = (k, title, render, x) => { P[k] = Object.assign({ title, shell: 'seller', guard: 'seller', render }, x); };
   const st = (m, k) => status(m[k][0], m[k][1]);
   const pname = id => esc(DATA.product(id).name), sum = S.sum, good = S.good;
-  const mine = cur => [['', 'すべての商品']].concat([...new Set(S.orders().map(o => o.p))].map(p => [p, DATA.product(p).name]));
+  const mine = cur => [['', 'すべての商品']].concat([...new Set(S.allOrders().map(o => o.p))].map(p => [p, DATA.product(p).name]));
   const newBtn = btn({ label: '＋ 商品を登録する', href: url('s-edit-basic'), testid: 'new-product' });
 
   /* S01 ホーム */
@@ -15,22 +15,22 @@ window.PAGES = window.PAGES || {};
       const steps = [[S.lawDone(), '販売者情報・特商法の表記', '購入者に表示する連絡先など', 's-profile', '登録する'], [S.idDone(), '本人確認と振込口座', '売上を受け取るために必要です', 's-identity', '本人確認をする'], [S.items().some(i => i.status !== 'draft'), '商品を登録して審査に出す', '審査は通常3営業日以内です', S.items().length ? 's-products' : 's-edit-basic', S.items().length ? '続きを書く' : '商品を登録する']], left = steps.filter(x => !x[0]).length, now = steps.findIndex(x => !x[0]);
       return `${top('ようこそ、山田コンテンツさん', left ? `商品を売り出すまでに、あと${left}つです` : '準備が終わりました。審査の結果をお待ちください')}<ol class="s-start">${steps.map(([ok, t, b, h, l], n) => `<li class="${ok ? 'is-ok' : ''}"><i aria-hidden="true">${ok ? '✓' : n + 1}</i><div><h2>${t}</h2><p>${b}</p></div>${ok ? status('済み', 'on') : btn({ label: l, href: url(h), variant: n === now ? 'main' : 'sub' })}</li>`).join('')}</ol>${left ? '' : btn({ label: '審査の状況を見る', href: url('s-review') })}`;
     }
-    const l = S.orders(), g = good(l), w = S.waiting().length, fx = S.fixes(), its = S.items(), n = k => its.filter(i => i.status === k).length;
-    const todo = [S.pubFix() && ['公開中の商品に修正のお願いがあります（期限 12/24）', `「${pname('p01')}」期限を過ぎると、商品ページを一時的に非公開にします`, '直す', 's-fix'], fx.length && [`審査で修正のお願いが${fx.length}件あります`, `「${esc(fx[0].name)}」商品ページの表現について`, '内容を見る', 's-review'], w && [`銀行振込の入金確認待ちが${w}件あります`, '購入者の入金が確認できると自動で受け取れるようになります', '注文を見る', 's-unpaid'], !Store.sel().idn && ['本人確認の書類の期限が近づいています', '2027/01/31までに再提出してください', '提出する', 's-identity']].filter(Boolean);
+    const l = S.orders(), g = good(l), its = S.items(), n = k => its.filter(i => i.status === k).length;
+    const todo = S.todo();
     const day = Array.from({ length: 17 }, (_, i) => { const d = '12/' + String(i + 1).padStart(2, '0'); return [d, sum(g.filter(o => o.date === d))]; }), hi = Math.max(...day.map(d => d[1])), cap = Math.ceil(hi / 20000) * 20000;
     return `${top('こんにちは、山田コンテンツさん', '', newBtn)}
-      ${box(`やること（${todo.length}件）`, todo.length ? `<ul class="s-todo">${todo.map(([t, b, a, h]) => `<li><a href="${url(h)}"><span><b>${t}</b><small>${b}</small></span><em>${a} ›</em></a></li>`).join('')}</ul>` : '<p>いま、やることはありません。</p>')}
+      ${box(`やること（${todo.length}件）`, todo.length ? `<ul class="s-todo">${todo.map(([t, b, a, h]) => `<li><a href="${esc(h)}"><span><b>${t}</b><small>${b}</small></span><em>${a} ›</em></a></li>`).join('')}</ul>` : '<p>いま、やることはありません。</p>')}
       ${stats([['今月の売上', '¥' + yen(sum(g)), '先月同日比 +12%'], ['今月の注文', g.length + '件', `うち紹介経由 ${g.filter(o => o.aff).length}件`], ['次回のお支払い予定', '¥' + yen(S.MONTHS['2026-10'].paid), '2026/12/25（10月締め分）'], ['販売中の商品', n('on') + '件', `審査中 ${n('review')}件・下書き ${n('draft')}件`]])}
       <div class="s-half">${box('売上の推移（日別）', `<div class="s-bars" role="img" aria-label="12月1日から17日までの日別の売上。いちばん多い日は¥${yen(hi)}"><span class="s-bars__y"><i>${yen(cap / 10000)}万円</i><i>${yen(cap / 20000)}万円</i><i>0</i></span><ul>${day.map(([d, v], i) => `<li data-tip="${d}　¥${yen(v)}"><i style="height:${v / cap * 100}%"></i>${i % 4 === 0 ? `<small>${d}</small>` : ''}</li>`).join('')}</ul></div>${UI.acc('数字で見る', table([['日'], ['売上', 'n']], day.map(([d, v]) => [d, '¥' + yen(v)]), '日別の売上'))}`)}
       ${box('最近の注文', `<ul class="s-recent">${l.slice(0, 5).map(o => `<li><small>${o.date} ${o.time}</small><a href="${url('s-order', { id: o.id })}">${pname(o.p)}</a><b>¥${yen(o.price)}</b>${o.aff && o.status === 'paid' ? status('紹介経由', 'plain') : st(S.OST, o.status)}</li>`).join('')}</ul>`, { side: `<a class="c-more" href="${url('s-orders')}">すべて見る ›</a>` })}</div>
-      ${box('運営からのお知らせ', `<ul class="s-news"><li><time>12/15</time>${link('年末年始の審査・お支払いスケジュールについて', url('news'))}</li><li><time>12/01</time>${link('特定商取引法の表記の確認をお願いします', url('s-profile'))}</li></ul>`, { cls: 'c-box--in' })}`;
+      ${box('運営からのお知らせ', `<ul class="s-news"><li><time>12/15</time>${link('年末年始の審査・お支払いスケジュールについて', url('news-detail', { id: 'n6' }))}</li><li><time>12/01</time>${link('特定商取引法の表記の確認をお願いします', url('news-detail', { id: 'n7' }))}</li></ul>`, { cls: 'c-box--in', side: `<a class="c-more" href="${url('news', { kind: '販売者向け' })}">すべて見る ›</a>` })}`;
   });
 
   /* S02 商品 */
   page('s-products', '商品', () => {
     const all = S.items(), kinds = [['', 'すべて', () => 1], ['on', '販売中', i => i.status === 'on'], ['review', '審査中', i => i.status === 'review'], ['fix', '修正のお願い', i => i.status === 'fix'], ['draft', '下書き', i => i.status === 'draft'], ['stop', '販売停止・非公開', i => i.status === 'stop' || i.status === 'hide']], k = kinds.find(x => x[0] === (q().get('kind') || '')) || kinds[0], l = all.filter(k[2]);
     const sale = i => { const v = sum(good(S.orders()).filter(o => o.p === i.id)); return v ? '¥' + yen(v) : '—'; };
-    const ops = i => { const d = { id: i.id }, ed = (t, p) => link(t, url('s-edit-' + (p || 'basic'), d)), see = DATA.product(i.id) && i.status !== 'hide' ? link('ページを見る ↗', url('product', d), { blank: true }) : '';
+    const ops = i => { const d = { id: i.id }, ed = (t, p) => link(t, url('s-edit-' + (p || 'basic'), d)), see = DATA.product(i.id) && i.status !== 'hide' ? link('ページを見る ↗', url('product', d), { blank: true }) + (DATA.product(i.id).reviews ? link('レビュー ↗', url('reviews', d), { blank: true }) : '') : '';
       return `<span class="s-ops">${i.status === 'draft' ? ed('続きを書く') + act('削除', 's-del-open', d) : i.status === 'review' ? link('内容を見る', url('s-preview', d), { blank: true }) : i.status === 'fix' ? link('修正する', url('s-review')) : ed(i.rev === 'review' ? '改訂を審査中' : '編集') + see + (i.status === 'on' ? act('停止する', 's-stop-open', d) : act('再開する', 's-resume', d))}</span>`; };
     return `${top('商品', '販売中・審査中・下書きの商品をまとめて管理します', newBtn)}
       ${tabs(kinds.map(x => [`${x[1]}（${all.filter(x[2]).length}）`, url('s-products', { kind: x[0] }), x === k]), '商品の状態')}
@@ -65,64 +65,64 @@ window.PAGES = window.PAGES || {};
   });
 
   /* 注文の絞り込み（S10・S11・S20 で共通）*/
-  const PER = [['', '12/01〜12/17'], ['7', '最近7日'], ['1', '今日']];
   function pick(l, keys) {
     const g = k => q().get(k) || '', c = {}; keys.forEach(k => { c[k] = g(k).trim().slice(0, 60); });
-    const from = c.per ? S.add('2026/12/17', 1 - c.per).slice(5) : '';
-    return [c, l.filter(o => (!c.no || (o.id + ' ' + o.who + ' ' + S.mail(o.who)).toLowerCase().replace(/\s/g, '').includes(c.no.toLowerCase().replace(/\s/g, ''))) && (!c.who || (o.who + S.mail(o.who)).replace(/\s/g, '').includes(c.who.replace(/\s/g, ''))) && (!c.item || o.p === c.item) && (!c.st || (c.st === 'aff' ? !!o.aff : o.status === c.st)) && (!c.via || (c.via === 'direct' ? !o.aff : c.via === 'aff' ? !!o.aff : o.aff === c.via)) && (!from || o.date >= from))];
+    if (c.per === 'range') { c.from = g('from').slice(0, 10); c.to = g('to').slice(0, 10); }
+    const [from, to] = keys.includes('per') ? range(c) : ['', '9'];
+    return [c, l.filter(o => (!c.no || (o.id + ' ' + o.who + ' ' + S.mail(o.who)).toLowerCase().replace(/\s/g, '').includes(c.no.toLowerCase().replace(/\s/g, ''))) && (!c.who || (o.who + S.mail(o.who)).replace(/\s/g, '').includes(c.who.replace(/\s/g, ''))) && (!c.item || o.p === c.item) && (!c.st || (c.st === 'aff' ? !!o.aff : o.status === c.st)) && (!c.via || (c.via === 'direct' ? !o.aff : c.via === 'aff' ? !!o.aff : o.aff === c.via)) && o.ym >= from && o.ym <= to)];
   }
   const cut = (l, n) => { const p = Math.max(1, Math.min(Math.ceil(l.length / n) || 1, +q().get('p') || 1)); return [l.slice((p - 1) * n, p * n), p]; };
   const affName = o => o.aff ? S.AFF[o.aff].name : '';
 
   /* S10 注文・購入者 */
   page('s-orders', '注文・購入者', () => {
-    const [c, l] = pick(S.orders(), ['no', 'who', 'item', 'st', 'via', 'per']), [show, p] = cut(l, 10), w = S.waiting().length;
+    const [c, l] = pick(S.allOrders(), ['no', 'who', 'item', 'st', 'via', 'per']), [show, p] = cut(l, 10), w = S.waiting().length;
     return `${top('注文・購入者', '', btn({ label: 'CSVで書き出す', action: 'download', data: { f: '注文一覧.csv' }, variant: 'sub' }))}
-      ${filter('s-orders', inp('no', '注文番号', c.no, 'SH-20261217-000123') + inp('who', '購入者のお名前・メールアドレス', c.who, '例：山田 太郎', 's-f--w') + sel('item', '商品', mine(), c.item) + sel('per', '期間', PER, c.per) + (c.st ? `<input type="hidden" name="st" value="${esc(c.st)}">` : ''))}
+      ${filter('s-orders', inp('no', '注文番号', c.no, 'SH-20261217-000123') + inp('who', '購入者のお名前・メールアドレス', c.who, '例：山田 太郎', 's-f--w') + sel('item', '商品', mine(), c.item) + period(c) + (c.st ? `<input type="hidden" name="st" value="${esc(c.st)}">` : ''))}
       ${tabs([['', 'すべて'], ['paid', '支払い済み'], ['wait', `入金待ち（${w}）`], ['refund', '返金・キャンセル'], ['aff', '紹介経由']].map(([k, t]) => [t, url('s-orders', Object.assign({}, c, { st: k })), k === c.st]), '注文の状態')}
       ${l.length ? `<p class="s-count"><b data-testid="count">${l.length}件</b>　¥${yen(sum(good(l)))}</p>${table([['注文日時'], ['注文番号'], ['商品'], ['購入者'], ['金額', 'n'], ['状態'], ['アフィリエイター']], show.map(o => [`${o.date} ${o.time}`, link(o.id, url('s-order', { id: o.id })), pname(o.p), o.who, '¥' + yen(o.price), st(S.OST, o.status), affName(o) || '—']), '注文の一覧')}${pager('s-orders', c, l.length, 10, p)}` : empty(S.orders().length ? 'あてはまる注文はありません' : 'まだ注文はありません', '', S.orders().length ? btn({ label: '条件をはずす', href: url('s-orders'), variant: 'sub' }) : '')}
-      ${w ? `<p>${link(`銀行振込 未確定の注文（${w}件）`, url('s-unpaid'))}</p>` : ''}${tbd('購入者のどの情報を販売者に見せるか（個人情報の扱い）')}
-      ${note('購入者の情報について', ['購入者のお名前とメールアドレスは、商品の提供とサポートのためにだけ使えます。', '受け取りの期限（支払いの確認から14日）を過ぎた注文は、注文の詳細から14日ずつ延ばせます。', '返金はShelfyが窓口です。購入者から返金の相談があった場合は、Shelfyのお問い合わせへ案内してください。'])}`;
-  });
+      ${w ? `<p>${link(`入金待ちの注文（${w}件）`, url('s-unpaid'))}</p>` : ''}${tbd('購入者のどの情報を販売者に見せるか（個人情報の扱い）')}
+      ${note('購入者の情報について', ['購入者のお名前とメールアドレスは、商品の提供とサポートのためにだけ使えます。', 'ダウンロードする商品で、受け取りの期限（支払いの確認から14日）を過ぎた注文は、注文の詳細から14日ずつ延ばせます。', '返金はShelfyが窓口です。購入者から返金の相談があった場合は、Shelfyのお問い合わせへ案内してください。'])}`;
+  }, { input: perInput });
 
   /* S19 注文の詳細 ／ S29 受取期限の延長 */
   page('s-order', '注文の詳細', () => {
     const o = S.order(q().get('id') || 'SH-20261217-000123'); if (!o) return `${top('注文の詳細')}${empty('この注文は見つかりませんでした', '', btn({ label: '注文の一覧へ', href: url('s-orders') }))}`;
-    const e = S.limit(o), left = S.days('2026/12/17', e.day), same = S.orders().filter(x => x.who === o.who).length, i = S.item(o.p), next = S.add(left < 0 ? '2026/12/17' : e.day, 14), dlv = i.deliver === 'dl';
+    const e = S.limit(o), left = S.days('2026/12/17', e.day), same = S.allOrders().filter(x => x.who === o.who).length, i = S.item(o.p), next = S.add(left < 0 ? '2026/12/17' : e.day, 14), dlv = i.deliver === 'dl';
     return `${up('注文・購入者', url('s-orders'))}${top('注文の詳細')}<p class="s-under">${st(S.OST, o.status)}</p>
       ${box('注文の内容', dl([['注文番号', o.id], ['注文日時', `${o.ym} ${o.time}`], ['商品', pname(o.p)], ['支払い方法', o.pay], ['アフィリエイター', o.aff ? `${affName(o)}（報酬 ¥${yen(S.affPay(o))}）` : 'なし（直接の注文）'], ['販売額', '¥' + yen(o.price)]]))}
       ${box('購入者', dl([['お名前', o.who], ['メールアドレス', S.mail(o.who)], ['この販売者からの購入', Math.max(1, same) + '回目']]))}
-      ${o.status === 'paid' ? box('受け取り', `${dl([['受取期限', `<b data-testid="limit">${e.day}</b> まで（${left < 0 ? '期限が過ぎています' : `残り${left}日`}）`], ['受け取りの状況', dlv ? 'ファイル 1 / ' + i.files.length + ' 保存' : `動画 1 / ${i.files.length}本 視聴済み`], ['延長した回数', e.n + '回']])}<div class="s-inl">${btn({ label: '受取期限を延長する（＋14日）', action: 'open', data: { for: 'd-ext' }, variant: 'sub', testid: 'ext-open' })}<small>期限が過ぎたあとでも延長できます</small></div>`) : o.status === 'wait' ? alert('warn', '入金の確認を待っています', '入金を確認すると、購入者が受け取れるようになります。') : o.status === 'cancel' ? alert('warn', '期限までに入金がなかったため、自動で取り消しました') : alert('warn', '返金が済んでいます', '購入者は、この商品を受け取れません。')}
-      <div class="c-btns">${btn({ label: '購入者に連絡する', href: url('s-message', { order: o.id }) })}${o.status === 'paid' ? btn({ label: '返金を申し出る', href: url('contact', { type: 'refund' }), variant: 'sub' }) : ''}</div>
-      ${o.status === 'paid' ? dialog('d-ext', '受取期限を延長しますか？', `<p>${o.who}さん／${pname(o.p)}</p>${dl([['今の受取期限', e.day], ['延長したあと', `<b>${next}</b>（${left < 0 ? '今日から14日' : '＋14日'}）`]])}<ul class="c-dots"><li>1回で14日のびます。何回でも延長できます。</li><li>延長した日と回数は、注文に残ります。</li><li>購入者に、新しい期限をメールで知らせます。</li></ul>`, btn({ label: 'やめる', action: 'close', variant: 'sub' }) + btn({ label: '延長する', action: 's-ext', data: { id: o.id, day: next, n: e.n + 1 }, testid: 'ext-do' })) : ''}`;
+      ${o.status === 'paid' ? box('受け取り', `${dl([['受取期限', dlv ? `<b data-testid="limit">${e.day}</b> まで（${left < 0 ? '期限が過ぎています' : `残り${left}日`}）` : '期限なし（会員用ページで見る商品のため）'], ['受け取りの状況', dlv ? 'ファイル 1 / ' + i.files.length + ' 保存' : `動画 1 / ${i.files.length}本 視聴済み`]].concat(dlv ? [['延長した回数', e.n + '回']] : []))}${dlv ? `<div class="s-inl">${btn({ label: '受取期限を延長する（＋14日）', action: 'open', data: { for: 'd-ext' }, variant: 'sub', testid: 'ext-open' })}<small>期限が過ぎたあとでも延長できます</small></div>` : ''}`) : o.status === 'wait' ? alert('warn', '入金の確認を待っています', '入金を確認すると、購入者が受け取れるようになります。') : o.status === 'cancel' ? alert('warn', '期限までに入金がなかったため、自動で取り消しました') : alert('warn', '返金が済んでいます', '購入者は、この商品を受け取れません。')}
+      <div class="c-btns">${btn({ label: '購入者に連絡する', href: url('s-message', { order: o.id }) })}${o.status === 'paid' ? btn({ label: '返金を申し出る', href: url('contact', { type: 'refund', order: o.id }), variant: 'sub' }) : ''}</div>
+      ${o.status === 'paid' && dlv ? dialog('d-ext', '受取期限を延長しますか？', `<p>${o.who}さん／${pname(o.p)}</p>${dl([['今の受取期限', e.day], ['延長したあと', `<b>${next}</b>（${left < 0 ? '今日から14日' : '＋14日'}）`]])}<ul class="c-dots"><li>1回で14日のびます。何回でも延長できます。</li><li>延長した日と回数は、注文に残ります。</li><li>購入者に、新しい期限をメールで知らせます。</li></ul>`, btn({ label: 'やめる', action: 'close', variant: 'sub' }) + btn({ label: '延長する', action: 's-ext', data: { id: o.id, day: next, n: e.n + 1 }, testid: 'ext-do' })) : ''}`;
   });
 
-  /* S17 銀行振込 未確定の注文 */
-  page('s-unpaid', '銀行振込 未確定の注文', () => {
+  /* S17 入金待ちの注文 */
+  page('s-unpaid', '入金待ちの注文', () => {
     const asked = Store.sel().asked || {}, words = (q().get('no') || '').trim().split(/\s+/).filter(Boolean), items = (q().get('item') || '').trim().split(/\s+/).filter(Boolean), k = q().get('st') || '';
     const l = S.waiting().concat(S.fresh() ? [] : S.cancelled).filter(o => (!words.length || words.some(w => o.id.includes(w))) && (!items.length || items.includes((S.item(o.p) || {}).no)) && (!k || o.status === k));
-    return `${up('注文・購入者', url('s-orders'))}${top('銀行振込 未確定の注文', '入金の確認が取れていない注文です。期限を過ぎると自動で取り消します')}
+    return `${up('注文・購入者', url('s-orders'))}${top('入金待ちの注文', '入金の確認が取れていない注文です。期限を過ぎると自動で取り消します')}
       <p class="c-box c-box--in">入金の確認はShelfyが行います。購入者から「振り込んだ」と連絡があったときは、Shelfyに確認を依頼してください。</p>
       ${filter('s-unpaid', inp('no', '注文番号（スペースで区切ると複数）', q().get('no'), 'SH-…', 's-f--w') + inp('item', '商品番号（スペースで区切ると複数）', q().get('item'), '12345 12388', 's-f--w') + sel('st', '支払状況', [['', 'すべて'], ['wait', '入金待ち'], ['cancel', '取り消し済み']], k))}
-      ${l.length ? table([['注文日'], ['注文番号'], ['商品'], ['金額', 'n'], ['期限'], ['']], l.map(o => [o.date, link(o.id, url('s-order', { id: o.id })), pname(o.p), '¥' + yen(o.price), o.status === 'cancel' ? '期限切れ' : S.add(o.ym, 7).slice(5), o.status === 'cancel' ? status('取り消し済み', 'off') : asked[o.id] ? status('確認を依頼しました', 'plain') : btn({ label: '確認を依頼', action: 's-ask', data: { id: o.id }, variant: 'sub', size: 's' })]), '未確定の注文') : empty('あてはまる注文はありません')}${tbd('入金の期限（何日）と、期限後の扱い')}`;
+      ${l.length ? table([['注文日'], ['注文番号'], ['商品'], ['金額', 'n'], ['期限'], ['']], l.map(o => [o.date, link(o.id, url('s-order', { id: o.id })), pname(o.p), '¥' + yen(o.price), o.status === 'cancel' ? '期限切れ' : S.add(o.ym, 7).slice(5), o.status === 'cancel' ? status('取り消し済み', 'off') : asked[o.id] ? status('確認を依頼しました', 'plain') : btn({ label: '確認を依頼', action: 's-ask', data: { id: o.id }, variant: 'sub', size: 's' })]), '入金待ちの注文') : empty('あてはまる注文はありません')}${tbd('入金の期限（何日）と、期限後の扱い')}`;
   });
 
   /* S11 売上・報酬 */
   page('s-sales', '売上・報酬', () => {
     if (S.fresh()) return `${top('売上・報酬', '月末で締めて、翌々月25日にお支払いします')}${empty('まだ売上はありません', '<p>商品が売れると、ここに売上とお支払い額が出ます</p>', btn({ label: '商品の一覧へ', href: url('s-products') }))}`;
-    const [c, l] = pick(S.orders(), ['per', 'item', 'via', 'st', 'no']), [show, p] = cut(l, 8), g = good(l), via = g.filter(o => o.aff), m = S.MONTHS['2026-10'], yr = q().get('y') || '2026';
+    const [c, l] = pick(S.allOrders(), ['per', 'item', 'via', 'st', 'no']), [show, p] = cut(l, 8), g = good(l), via = g.filter(o => o.aff), m = S.MONTHS['2026-10'], yr = q().get('y') || '2026';
     tbd('締め日・手数料・最低額'); tbd('源泉徴収は「する」前提。対象者と税額の出し方');
     return `${top('売上・報酬', '月末で締めて、翌々月25日にお支払いします', btn({ label: '明細をCSVで書き出す', action: 'download', data: { f: '売上明細_202612.csv' }, variant: 'sub' }))}
-      ${stats([['今月（12月）の売上見込み', '¥' + yen(sum(good(S.orders()))), '12/17時点・締め前'], ['次回のお支払い', '¥' + yen(m.paid), m.pay + '（10月締め分）'], ['振込先', '○○銀行 △△支店', `普通 ****567　${link('変更', url('s-identity'))}`]])}
+      ${stats([['今月（12月）の売上見込み', '¥' + yen(sum(good(S.orders()))), '12/17時点・締め前'], ['次回のお支払い', '¥' + yen(m.paid), m.pay + '（10月締め分）'], ['振込先', '○○銀行 △△支店', `普通 ****000　${link('変更', url('s-identity'))}`]])}
       ${box('次回のお支払いの内訳（10月締め分）', payBill(m))}
-      <section class="s-sec"><h2>売上を探す</h2>${filter('s-sales', sel('per', '期間', PER, c.per) + sel('item', '商品', mine(), c.item) + sel('via', '経由', [['', 'すべて'], ['direct', '直接'], ['aff', 'アフィリエイター経由']], c.via) + sel('st', '状態', [['', 'すべて'], ['paid', '確定'], ['refund', '返金'], ['wait', '入金待ち']], c.st) + inp('no', '注文番号', c.no, 'SH-…'))}
+      <section class="s-sec"><h2>売上を探す</h2>${filter('s-sales', period(c) + sel('item', '商品', mine(), c.item) + sel('via', '経由', [['', 'すべて'], ['direct', '直接'], ['aff', 'アフィリエイター経由']], c.via) + sel('st', '状態', [['', 'すべて'], ['paid', '支払い済み'], ['refund', '返金済み'], ['wait', '入金待ち']], c.st) + inp('no', '注文番号', c.no, 'SH-…'))}
       <p class="s-count"><b data-testid="count">${l.length}件</b>　売上 ¥${yen(sum(g))}　うちアフィリエイター経由 ${via.length}件 ¥${yen(sum(via))}</p>
-      ${l.length ? table([['注文日'], ['注文番号'], ['商品'], ['経由'], ['状態'], ['売上', 'n'], ['差し引き後', 'n']], show.map(o => [o.date, link(o.id, url('s-order', { id: o.id })), pname(o.p), affName(o) || '直接', status({ paid: '確定', wait: '入金待ち', refund: '返金' }[o.status], S.OST[o.status][1]), o.status === 'refund' ? S.minus(o.price) : '¥' + yen(o.price), o.status === 'wait' ? '—' : o.status === 'refund' ? S.minus(o.price) : '¥' + yen(S.net(o))]), '売上の明細') + pager('s-sales', c, l.length, 8, p) : empty('あてはまる売上はありません', '', btn({ label: '条件をはずす', href: url('s-sales'), variant: 'sub' }))}
+      ${l.length ? table([['注文日'], ['注文番号'], ['商品'], ['経由'], ['状態'], ['売上', 'n'], ['差し引き後', 'n']], show.map(o => [o.date, link(o.id, url('s-order', { id: o.id })), pname(o.p), affName(o) || '直接', st(S.OST, o.status), o.status === 'refund' ? S.minus(o.price) : '¥' + yen(o.price), o.status === 'wait' ? '—' : o.status === 'refund' ? S.minus(o.price) : '¥' + yen(S.net(o))]), '売上の明細') + pager('s-sales', c, l.length, 8, p) : empty('あてはまる売上はありません', '', btn({ label: '条件をはずす', href: url('s-sales'), variant: 'sub' }))}
       ${l.length ? act('この条件でCSVに書き出す', 'download', { f: '売上明細_絞り込み.csv' }) : ''}</section>
       <section class="s-sec"><div class="s-box__h"><h2>月ごとのお支払い</h2><label class="s-year">年 <select data-change="s-year"><option${yr === '2026' ? ' selected' : ''} value="2026">2026年</option><option${yr === '2025' ? ' selected' : ''} value="2025">2025年</option></select></label></div>
       ${yr === '2026' ? table([['締め月'], ['売上', 'n'], ['差し引き', 'n'], ['お支払い額', 'n'], ['支払日'], ['']], Object.entries(S.MONTHS).map(([k, x]) => [x.t, '¥' + yen(x.sales), S.minus(x.sales - x.paid), '¥' + yen(x.paid), x.pay + (x.state === '予定' ? '（予定）' : ''), link('明細を見る', url('s-payout', { m: k }))]), '月ごとのお支払い') : '<p class="c-box">2025年のお支払いはありません。</p>'}</section>
       ${note('お支払いについて', ['お支払い額が5,000円未満の月は、翌月に繰り越します。', '支払明細書はPDFでダウンロードできます。'])}`;
-  });
+  }, { input: perInput });
   const payBill = m => bill([['売上（税込）', '¥' + yen(m.sales)], ['Shelfyの手数料', S.minus(m.fee)], ['アフィリエイターへの報酬（2ティアを含む）', S.minus(m.aff)], ['返金', m.refund ? S.minus(m.refund) : '¥0'], ['源泉徴収税（10.21%）', '対象者のみ'], ['振込手数料', '¥0'], ['お支払い額', '¥' + yen(m.paid), 1]]);
 
   /* S20 お支払いの明細 */
@@ -141,7 +141,7 @@ window.PAGES = window.PAGES || {};
     const fr = S.fresh() && !S.lawDone(), v = x => fr ? '' : x, idn = Store.sel().idn, d = Store.sel().disc || {}, wait = !S.fresh() && !d.d1;
     tbd('特商法の表記を変えたときの運営の確認（法務・審査部）');
     return `${top('販売者情報・特商法の表記', '登録は1回だけです。すべての商品に共通で使います（商品ごとの入力はいりません）')}
-      ${stats([['特商法の表記', fr ? '未入力' : Store.sel().lawChk ? '変更を確認中' : '入力済み'], ['本人確認', S.fresh() ? idn ? '確認中' : '未提出' : idn ? '確認中' : '確認済み', S.fresh() || idn ? '' : '期限 2027/01/31'], ['インボイス登録番号', '未入力', '任意']])}
+      ${stats([['特商法の表記', fr ? '未入力' : Store.sel().lawChk ? '変更を確認中' : '入力済み'], ['本人確認', S.fresh() ? idn ? '確認中' : '未提出' : idn ? '確認中' : '確認済み', S.fresh() || idn ? '' : '期限 2027/01/31'], ['インボイス登録番号', '未入力', link('登録する', url('s-identity', {}, 'inv'))]])}
       ${Store.sel().lawChk ? alert('ok', '変更を受け付けました', '運営が確認しています。確認が終わるまで、商品ページには前の表記が出ます。') : ''}
       <div class="s-edit"><form class="s-edit__f" data-submit="s-law" novalidate>${field({ name: 'shop', label: '販売者名（屋号）', required: 1, value: v('山田コンテンツ'), sample: '山田コンテンツ' })}${field({ name: 'boss', label: '運営責任者', required: 1, value: v('山田 一郎'), sample: '山田 一郎' })}
         ${field({ name: 'addr', label: '所在地', required: 1, value: v('東京都○○区△△1-2-3'), sample: '東京都○○区△△1-2-3' })}${check({ name: 'hideaddr', label: '所在地は「請求があれば遅滞なく開示します」と表示する（個人の方）', checked: true })}
@@ -149,25 +149,21 @@ window.PAGES = window.PAGES || {};
         ${field({ name: 'mail', label: 'メールアドレス', required: 1, rule: 'mail', value: v('support@example.com'), sample: 'support@example.com' })}${field({ name: 'cancel', label: '返金・キャンセルの条件', required: 1, type: 'textarea', rows: 3, value: v('購入から14日以内・視聴30%未満の場合に返金します'), sample: '購入から14日以内・視聴30%未満の場合に返金します' })}
         <div class="s-edit__b"><span></span>${btn({ label: '保存する', submit: true, testid: 'law-save' })}</div></form>
         <aside class="s-edit__s"><section class="c-box"><h2>商品ページでの見え方</h2><p>特定商取引法に基づく表記</p><div id="law">${lawView({ shop: v('山田コンテンツ'), boss: v('山田 一郎'), mail: v('support@example.com'), cancel: v('購入から14日以内・視聴30%未満の場合に返金します'), hideaddr: 1, hidetel: 1 })}</div></section></aside></div>
-      ${S.fresh() ? '' : box(`所在地・電話番号の開示の請求`, `<p>「請求があれば開示します」にしている人だけに届きます。期限を過ぎると、Shelfyが登録内容を開示します</p>${tbd('開示の請求の期限と進め方（法務）')}${table([['届いた日'], ['商品・理由'], ['期限'], ['状態'], ['']], [['12/16', '売れる文章の書き方講座／購入前に連絡先を確かめたい', wait ? '12/19 まで' : '—', wait ? status('返事がまだ', 'wait') : d.d1 === 'self' ? status('開示済み', 'on') : status('Shelfyに任せました', 'plain'), wait ? `<span class="s-ops">${act('開示する', 'open', { for: 'd-disc' })}${act('Shelfyに任せる', 's-disc', { how: 'leave' })}</span>` : '—'], ['11/10', '見出しテンプレート集／購入後の連絡先の確認', '—', status('開示済み', 'on'), act('記録を見る', 'open', { for: 'd-log' })]], '開示の請求')}`, { side: wait ? status('返事がまだ 1件', 'wait') : '' })}
+      ${S.fresh() ? '' : box(`所在地・電話番号の開示の請求`, `<p>「請求があれば開示します」にしている人だけに届きます。期限を過ぎると、Shelfyが登録内容を開示します</p>${tbd('開示の請求の期限と進め方（法務）')}${table([['届いた日'], ['商品・理由'], ['期限'], ['状態'], ['']], [['12/16', '売れる文章の書き方講座／購入前に連絡先を確かめたい', wait ? '12/21 まで' : '—', wait ? status('返事がまだ', 'wait') : d.d1 === 'self' ? status('開示済み', 'on') : status('Shelfyに任せました', 'plain'), wait ? `<span class="s-ops">${act('開示する', 'open', { for: 'd-disc' })}${act('Shelfyに任せる', 's-disc', { how: 'leave' })}</span>` : '—'], ['11/10', '見出しテンプレート集／購入後の連絡先の確認', '—', status('開示済み', 'on'), act('記録を見る', 'open', { for: 'd-log' })]], '開示の請求')}`, { side: wait ? status('返事がまだ 1件', 'wait') : '' })}
       ${note('変更したとき', ['特商法の表記を変えると、運営の確認が入ります（確認中も前の表記のまま表示されます）。'])}
       ${S.fresh() ? '' : dialog('d-disc', '所在地と電話番号を開示しますか？', '<p>請求した人だけに、メールと専用の画面で知らせます。一度開示すると取り消せません。</p>' + dl([['所在地', '東京都○○区△△1-2-3'], ['電話番号', '03-xxxx-xxxx']]), btn({ label: 'やめる', action: 'close', variant: 'sub' }) + btn({ label: '開示する', action: 's-disc', data: { how: 'self' }, testid: 'disc-do' })) + dialog('d-log', '開示の記録', dl([['届いた日', '2026/11/10'], ['理由', '購入後の連絡先の確認'], ['開示した日', '2026/11/11'], ['開示した項目', '所在地・電話番号']]), btn({ label: '閉じる', action: 'close', variant: 'sub' }))}`;
   }, { input(el) { const f = el.form; if (f && f.dataset.submit === 's-law') document.getElementById('law').innerHTML = lawView({ shop: f.shop.value, boss: f.boss.value, addr: f.addr.value, tel: f.tel.value, mail: f.mail.value, cancel: f.cancel.value, hideaddr: f.hideaddr.checked, hidetel: f.hidetel.checked }); } });
   const lawView = o => dl([['販売者', esc(o.shop || '—')], ['運営責任者', esc(o.boss || '—')], ['所在地', o.hideaddr ? '請求があれば遅滞なく開示します' : esc(o.addr || '—')], ['電話番号', o.hidetel ? '請求があれば遅滞なく開示します' : esc(o.tel || '—')], ['連絡先', esc(o.mail || '—')], ['返金', esc(o.cancel || '—')]]);
 
-  /* 書類や写真を選ぶ欄（モックでは、選んだことにする）*/
-  const slot = (id, t, small) => `<div class="c-field s-slot"><button type="button" class="s-drop" id="f-${id}" data-label="${t}" data-action="s-pick"><b>${t}</b><small>${small}</small></button><p class="c-field__e" id="f-${id}-e"></p></div>`;
-  const picked = id => (document.getElementById('f-' + id) || { dataset: {} }).dataset.on;
-
   /* S13 本人確認と振込口座 */
   page('s-identity', '本人確認と振込口座', () => {
-    const sent = Store.sel().idn, fr = S.fresh(), v = x => fr && !sent ? '' : x;
+    const sent = Store.sel().idn, fr = S.fresh();
     return `${top('本人確認と振込口座', '売上を受け取るために必要です。審査には2〜3営業日かかります')}
-      ${stats([['本人確認', sent ? '確認中' : fr ? '未提出' : '確認済み', sent || fr ? '' : '2026/11/02　期限 2027/01/31'], ['振込口座', sent ? '確認中' : fr ? '未登録' : '登録済み'], ['インボイス登録番号', '未入力', '任意']])}
+      ${stats([['本人確認', sent ? '確認中' : fr ? '未提出' : '確認済み', sent || fr ? '' : '2026/11/02　期限 2027/01/31'], ['振込口座', sent ? '確認中' : fr ? '未登録' : '登録済み'], ['インボイス登録番号', '未入力', link('登録する', url('s-identity', {}, 'inv'))]])}
       ${sent ? alert('ok', '書類と口座を受け付けました', '確認が終わるとメールでお知らせします。') : ''}
-      <form data-submit="s-identity" novalidate>${box('本人確認の書類', `<p>運転免許証・マイナンバーカード（表面のみ）・パスポートのいずれか。スマホで撮影してアップロードできます。</p><div class="s-slots">${slot('front', '表面', '画像を選ぶ／ドラッグ＆ドロップ')}${slot('back', '裏面', 'マイナンバーカードは不要です')}<div class="s-qr"><span aria-hidden="true">QR</span><small>スマホで撮影する</small></div></div><p>登録の名義を別の人・法人へ変えるときは${link('名義譲渡の手続き', url('s-transfer'))}から</p>${tbd('本人確認の外部サービスは第2フェーズ')}`)}
-      ${box('振込口座', `<div class="s-two">${field({ name: 'bank', label: '金融機関', required: 1, value: v('○○銀行'), sample: '○○銀行' })}${field({ name: 'branch', label: '支店', required: 1, value: v('△△支店'), sample: '△△支店' })}${field({ name: 'acct', label: '口座の種類・番号', required: 1, value: v('普通　1234567'), sample: '普通　1234567' })}${field({ name: 'kana', label: '口座名義（カナ）', required: 1, value: v('ヤマダコンテンツ'), sample: 'ヤマダコンテンツ' })}</div><p class="u-note">名義は、本人確認または法人の登記と同じにしてください</p>`)}
-      ${box('インボイス登録番号', `${field({ name: 'inv', label: '登録番号', optional: 1, rule: 's-inv', ph: 'T1234567890123', sample: 'T1234567890123' })}${tbd('領収書の発行者名とインボイスの扱い')}`)}
+      <form data-submit="s-identity" novalidate>${box('本人確認の書類', `${papers()}<p>登録の名義を別の人・法人へ変えるときは${link('名義譲渡の手続き', url('s-transfer'))}から</p>${tbd('本人確認の外部サービスは第2フェーズ')}`)}
+      ${box('振込口座', `${bank(!fr || sent)}<p class="u-note">アフィリエイターの報酬も同じ口座で受け取るときは、アフィリエイターの画面の「登録情報・振込先」で選べます</p>`)}
+      ${box('インボイス登録番号', `${field({ name: 'inv', label: '登録番号', optional: 1, rule: 's-inv', ph: 'T1234567890123', sample: 'T1234567890123' })}<p class="u-note">アフィリエイターの登録と共通です。どちらかで入れると、両方に使います</p>${tbd('領収書の発行者名とインボイスの扱い')}`, { id: 'inv' })}
       ${btn({ label: '保存して審査に出す', submit: true, testid: 'id-send' })}</form>`;
   }, { check: () => [['f-front', picked('front') ? '' : '書類の表面を選んでください']] });
 
@@ -178,26 +174,23 @@ window.PAGES = window.PAGES || {};
     return `${up('本人確認と振込口座', url('s-identity'))}${top('名義譲渡の手続き', '登録している名義を、別の個人・法人へ変える手続きです。名義を変えない登録情報の変更は「本人確認と振込口座」から行えます')}
       <form data-submit="s-transfer" novalidate>${box('いまの名義', `<div class="s-two">${field({ name: 'okind', label: '名義の区分', readonly: 1, value: '個人・個人事業主' })}${field({ name: 'oname', label: '名義（登録している名前・法人名）', readonly: 1, value: '山田 一郎（屋号：山田コンテンツ）' })}</div><p class="u-note">いまの登録内容が入っています</p>`)}
       ${box('新しい名義', `<div class="s-two">${field({ name: 'nkind', label: '名義の区分', required: 1, type: 'select', options: [['', '選んでください'], ['c', '法人'], ['p', '個人・個人事業主']] })}${field({ name: 'nname', label: '新しい名義（名前・法人名）', required: 1, sample: '株式会社ヤマダコンテンツ' })}<div class="c-field"><p class="s-lab">新しい名義の人の本人確認書類・登記簿<span class="c-tag c-tag--must">必須</span></p>${slot('doc', 'ファイルを選ぶ', 'スマホで撮影も可')}</div>${field({ name: 'sent', label: '名義譲渡合意書を郵送した日', type: 'date', hint: '送ったら入力' })}</div><p class="u-note">個人事業主から、ご自身が代表の法人へ変えるときも、この手続きです</p>`)}
-      ${flow}${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${ph('terms')}" target="_blank" rel="noopener">規約</a>と<a class="c-link" href="${ph('privacy')}" target="_blank" rel="noopener">プライバシーポリシー</a>に同意して申し込みます` })}${btn({ label: '申し込む', submit: true })}</form>`;
+      ${flow}${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${url('terms')}" target="_blank" rel="noopener">規約</a>と<a class="c-link" href="${url('privacy')}" target="_blank" rel="noopener">プライバシーポリシー</a>に同意して申し込みます` })}${btn({ label: '申し込む', submit: true })}</form>`;
   }, { check: () => [['f-doc', picked('doc') ? '' : '書類を選んでください']] });
 
   /* S14 無料オファー ／ S31 デポジットの払い戻し */
   page('s-offers', '無料オファー', () => {
-    const w = Store.sel().wd, fr = S.fresh(), bal = 18800 - (w || 0); tbd('入金方法は決済方式の決定後'); tbd('システム利用料（5%）は入金額に上乗せか、入金額から引くか'); tbd('払い戻しの振込手数料と5%の利用料の扱い');
-    const hist = (w ? [['12/17', '払い戻しの申請', S.minus(w), '¥' + yen(bal), `<span class="s-ops">${status('確認待ち', 'wait')}${act('取り下げる', 's-wd-cancel')}</span>`]] : []).concat([['12/15', '無料オファーの紹介報酬（12登録）', S.minus(1200), '¥18,800', status('完了', 'plain')], ['12/08', '無料オファーの紹介報酬（50登録）', S.minus(5000), '¥20,000', status('完了', 'plain')], ['12/01', '入金（利用料 ¥1,250）', '＋ ¥25,000', '¥25,000', status('入金を確認', 'on')]]);
-    return `${top('無料オファー・デポジット', '無料の特典と引き換えにメールアドレスを集めます。アフィリエイターに報酬を出すこともできます', btn({ label: '＋ 無料オファーを作る', href: ph('offeredit') }))}
-      ${fr ? empty('まだ無料オファーはありません') : stats([['今月の登録', '312人', '前月 +18%'], ['登録からの購入', '21件', '6.7%'], ['アフィリエイターへの報酬', '¥6,200', '1登録 ¥100・62登録']]) + table([['オファー'], ['特典'], ['紹介報酬', 'n'], ['登録数', 'n'], ['状態']], [[link('文章力チェックシートと動画3本', url('offer'), { blank: true }), 'PDF＋動画', '1登録 ¥100', '1,204', status('公開中', 'on')], ['LPテンプレート5種', 'テンプレート', 'なし', '88', status('公開中', 'on')]], '無料オファー')}
-      ${fr ? '' : box('紹介報酬の前払い（デポジット）', `<div class="s-bal"><div><p>残高 <b data-testid="bal">¥${yen(bal)}</b></p><p class="u-note">残高がなくなると、アフィリエイターへの報酬の付与が止まります。入金のたびに、システム利用料（5%）がかかります</p></div><div class="c-btns">${btn({ label: '入金する', href: ph('deposit') })}${btn({ label: '払い戻しを申請する', action: 'open', data: { for: 'd-wd' }, variant: 'sub', disabled: !!w, testid: 'wd-open' })}</div></div><h3>入出金の履歴</h3>${table([['日付'], ['内容'], ['金額', 'n'], ['残高', 'n'], ['状態']], hist, '入出金の履歴')}`)}
+    const w = Store.sel().wd, fr = S.fresh(), bal = S.deposit(), made = Store.sel().offers || [], deps = (Store.sel().deps || []).map(([v, b]) => ['12/17', `入金（利用料 ¥${yen(Math.round(v * 0.05))}）`, '＋ ¥' + yen(v), '¥' + yen(b), status('入金を確認', 'on')]); tbd('入金方法は決済方式の決定後'); tbd('システム利用料（5%）は入金額に上乗せか、入金額から引くか'); tbd('払い戻しの振込手数料と5%の利用料の扱い');
+    const hist = (w ? [['12/17', '払い戻しの申請', S.minus(w), '¥' + yen(bal), `<span class="s-ops">${status('確認待ち', 'wait')}${act('取り下げる', 's-wd-cancel')}</span>`]] : []).concat(deps, [['12/15', '無料オファーの紹介報酬（12登録）', S.minus(1200), '¥18,800', status('完了', 'plain')], ['12/08', '無料オファーの紹介報酬（50登録）', S.minus(5000), '¥20,000', status('完了', 'plain')], ['12/01', '入金（利用料 ¥1,250）', '＋ ¥25,000', '¥25,000', status('入金を確認', 'on')]]);
+    return `${top('無料オファー・デポジット', '無料の特典と引き換えにメールアドレスを集めます。アフィリエイターに報酬を出すこともできます', btn({ label: '＋ 無料オファーを作る', href: url('s-offer-edit') }))}
+      ${fr ? '' : stats([['今月の登録', '312人', '前月 +18%'], ['登録からの購入', '21件', '6.7%'], ['アフィリエイターへの報酬', '¥6,200', '1登録 ¥100・62登録']])}${fr && !made.length ? empty('まだ無料オファーはありません') : table([['オファー'], ['特典'], ['紹介報酬', 'n'], ['登録数', 'n'], ['状態'], ['']], made.map(o => [esc(o.t), o.g === 'file' ? 'ファイル' : '文章・URL', o.pay ? `1登録 ¥${yen(o.pay)}` : 'なし', '—', status('審査中', 'plain'), link('直す', url('s-offer-edit', { id: o.id }))]).concat(fr ? [] : AFL.OFFERS.filter(o => o.s === '山田コンテンツ').map(o => [link(o.t, url('offer', { id: o.id }), { blank: true }), o.id === 'o1' ? 'PDF＋動画' : 'テンプレート', o.pay ? `1登録 ¥${yen(o.pay)}` : 'なし', o.id === 'o1' ? '1,204' : '88', status('公開中', 'on'), link('直す', url('s-offer-edit', { id: o.id }))])), '無料オファー')}
+      ${fr ? '' : box('紹介報酬の前払い（デポジット）', `<div class="s-bal"><div><p>残高 <b data-testid="bal">¥${yen(bal)}</b></p><p class="u-note">${bal > 0 ? '' : '<b>残高がないため、いま報酬の付与が止まっています。</b>'}残高がなくなると、アフィリエイターへの報酬の付与が止まります。入金のたびに、システム利用料（5%）がかかります</p></div><div class="c-btns">${btn({ label: '入金する', href: url('s-deposit') })}${btn({ label: '払い戻しを申請する', action: 'open', data: { for: 'd-wd' }, variant: 'sub', disabled: !!w, testid: 'wd-open' })}</div></div><h3>入出金の履歴</h3>${table([['日付'], ['内容'], ['金額', 'n'], ['残高', 'n'], ['状態']], hist, '入出金の履歴')}`)}
       <p>集めたメールアドレスの使い道を、登録画面に表示します。${link('購入者に見える登録画面を見る', url('offer'), { blank: true })}</p>${tbd('集めたメールアドレスの扱い（個人情報）')}
       ${fr ? '' : dialog('d-wd', '払い戻しを申請する', `<form data-submit="s-wd" novalidate>${dl([['使える残高', '¥' + yen(bal)]])}${field({ name: 'amount', label: '払い戻す額', required: 1, rule: 's-wd', mode: 'numeric', unit: '円', ph: '例：10000', hint: '残高の範囲で申請できます', sample: '10000' })}${dl([['振込先', '登録済みの口座（○○銀行）'], ['振り込む日', '申請した月の翌々月5日']])}<ul class="c-dots"><li>申請した額は、払い戻しが終わるまで残高から分けておきます。</li><li>Shelfyが確認する前なら、取り下げられます。</li></ul><div class="c-btns">${btn({ label: 'やめる', action: 'close', variant: 'sub' })}${btn({ label: '申請する', submit: true, testid: 'wd-do' })}</div></form>`)}`;
   });
 
   /* S15 特典とお知らせ */
-  const G0 = [{ id: 'b1', t: '添削テンプレート10種', p: 'p01', n: 412, b: '添削に使えるテンプレートです。 https://example.com/' }, { id: 'b2', t: '質問会の録画（12月）', p: 'p01', n: 412, b: '12月の質問会の録画です。 https://example.com/' }];
-  const gifts = () => Store.sel().gifts || (S.fresh() ? [] : G0);
-  SEL.gifts = gifts;
   page('s-benefits', '購入者への特典とお知らせ', () => {
-    const g = gifts(), ps = S.items().filter(i => i.status === 'on'), ns = (Store.sel().notes || []).concat(S.fresh() ? [] : [['12/20', 'オンライン質問会のご案内', 'すべての購入者 1,038人', '—', '予約'], ['12/16', '添削テンプレート10種を追加しました', '売れる文章の書き方講座 の購入者 412人', '64%', '配信済み'], ['11/28', '12月の更新予定', '売れる文章の書き方講座 の購入者 398人', '71%', '配信済み']]);
+    const g = S.gifts(), ps = S.items().filter(i => i.status === 'on'), ns = S.notes();
     tbd('特典に、文章とリンクのほかにファイルを直接付けられるようにするか');
     return `${top('購入者への特典とお知らせ', '買ってくれた人だけに、特典やお知らせを届けます。アフィリエイターが付ける特典とは別です')}
       <section class="s-sec"><div class="s-box__h"><h2>商品につける特典</h2>${btn({ label: '＋ 特典を付ける', action: 's-gift-open', variant: 'sub', size: 's', disabled: !ps.length, testid: 'gift-open' })}</div><p class="u-note">買った人はいつでも見られます。あとから買った人にも出ます。1商品に5件まで</p>
@@ -210,10 +203,50 @@ window.PAGES = window.PAGES || {};
 
   /* S16 広告を出す */
   page('s-ads', '広告を出す', () => {
-    tbd('広告の掲載枠と料金'); tbd('広告の印の付け方（ステマ規制）');
-    return `${top('広告を出す', 'Shelfyのトップや検索結果に、商品を目立たせて出せます', btn({ label: '＋ 広告を申し込む', href: ph('adapply') }))}
+    const ads = (Store.sel().ads || []).map(([p, k, from, w]) => { const x = S.SLOTS.find(y => y[3] === k); return [esc(S.nameOf(S.item(p) || { name: p })), x[0], `${from.slice(5).replace('-', '/')}から${w}週間`, x[4] ? '¥' + yen(x[4] * w) : 'クリックの数による', status('確認中', 'plain')]; }); tbd('広告の掲載枠と料金'); tbd('広告の印の付け方（ステマ規制）');
+    return `${top('広告を出す', 'Shelfyのトップや検索結果に、商品を目立たせて出せます', btn({ label: '＋ 広告を申し込む', href: url('s-ad-apply') }))}
       ${S.fresh() ? '' : stats([['今月の表示', '48,210回'], ['クリック', '1,302回', '2.7%'], ['広告からの売上', '¥59,200', '費用 ¥30,000']])}
-      <ul class="s-ads">${[['トップの「注目の商品」', '¥30,000／週', 'トップの棚の先頭に出ます', 'a'], ['検索結果の上', '1クリック ¥40', 'キーワードに合わせて出ます', 'b'], ['カテゴリの先頭', '¥15,000／週', 'カテゴリ一覧の上に出ます', 'c']].map(([t, p, b, k]) => `<li class="c-box"><span class="s-ad s-ad--${k}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><h2>${t}</h2><p><b>${p}</b></p><p>${b}</p></li>`).join('')}</ul>
-      ${S.fresh() ? empty('まだ広告はありません') : table([['広告'], ['枠'], ['期間'], ['費用', 'n'], ['状態']], [[pname('p01'), 'トップの「注目の商品」', '12/14〜12/20', '¥30,000', status('掲載中', 'on')]], '広告')}<p class="u-note">広告で出す商品には「広告」の印を付けます</p>`;
+      <ul class="s-ads">${S.SLOTS.map(([t, p, b, k]) => `<li class="c-box"><span class="s-ad s-ad--${k}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><h2>${t}</h2><p><b>${p}</b></p><p>${b}</p></li>`).join('')}</ul>
+      ${S.fresh() && !ads.length ? empty('まだ広告はありません') : table([['広告'], ['枠'], ['期間'], ['費用', 'n'], ['状態']], ads.concat(S.fresh() ? [] : [[pname('p01'), 'トップの「注目の商品」', '12/14〜12/20', '¥30,000', status('掲載中', 'on')]]), '広告')}<p class="u-note">広告で出す商品には「広告」の印を付けます</p>`;
+  });
+
+  /* S32 無料オファーを作る・直す */
+  page('s-offer-edit', '無料オファーを作る', () => {
+    const id = q().get('id') || '', base = !S.fresh() && AFL.OFFERS.find(o => o.id === id && o.s === '山田コンテンツ'), o = (Store.sel().offers || []).find(x => x.id === id) || (base ? { t: base.t, g: 'file', b: 'メールアドレスを登録すると、すぐに受け取れます。', pay: base.pay } : { t: '', g: 'file', b: '', pay: '' });
+    tbd('無料オファーを審査するか'); tbd('集めたメールアドレスの扱い（個人情報）');
+    return `${up('無料オファー・デポジット', url('s-offers'))}${top(id ? '無料オファーを直す' : '無料オファーを作る', 'メールアドレスを登録した人に、無料で渡すものを登録します')}
+      <form class="s-narrow" data-submit="s-offer" data-id="${esc(id)}" novalidate>${box('渡すもの', `${field({ name: 'ot', label: 'オファーの名前', required: 1, max: 60, value: o.t, ph: '例：文章力チェックシート', hint: '登録の画面に、大きく表示されます', sample: '見出しの作り方シート' })}${field({ name: 'ob', label: '説明', required: 1, type: 'textarea', rows: 3, value: o.b, ph: '何が手に入るか', sample: 'すぐ使える見出しの型をまとめたシートです。' })}${field({ name: 'og', label: '渡し方', required: 1, type: 'select', value: o.g, options: [['file', 'ファイル'], ['text', '文章・URL']] })}${slot('ofile', '渡すファイル', id ? '登録済みです。選び直すと入れ替わります' : '渡し方が「ファイル」のとき。PDF・画像・ZIP（100MBまで）')}`)}
+      ${box('アフィリエイターへの報酬', `${field({ name: 'pay', label: '1登録あたりの報酬', optional: 1, rule: 's-pay', mode: 'numeric', unit: '円', value: o.pay ? String(o.pay) : '', ph: '例：100', hint: '空のままだと、報酬なしになります', sample: '100' })}<p class="u-note">報酬は、前払いのデポジットから差し引きます。いまの残高 ¥${yen(S.fresh() ? 0 : S.deposit())}　${link('入金する', url('s-deposit'))}</p>`)}
+      <div class="s-edit__b">${btn({ label: '‹ 戻る', href: url('s-offers'), variant: 'sub' })}${btn({ label: '保存して審査に出す', submit: true, testid: 'offer-do' })}</div></form>
+      ${note('登録した人について', ['お名前とメールアドレスが、あなたに渡ります。使い道は登録の画面に表示します', '1登録ごとの報酬は、重複や本人の登録には発生しません'])}`;
+  }, { check: () => [['f-ofile', document.getElementById('f-og').value === 'file' && !q().get('id') && !picked('ofile') ? 'ファイルを選んでください' : '']] });
+
+  /* S33 デポジットの入金 */
+  const depBill = v => bill([['デポジットに入る額', '¥' + yen(v)], ['システム利用料（5%）', '¥' + yen(Math.round(v * 0.05))], ['お支払い額', '¥' + yen(v + Math.round(v * 0.05)), 1]]);
+  page('s-deposit', 'デポジットに入金する', () => {
+    tbd('入金方法は決済方式の決定後'); tbd('システム利用料（5%）は入金額に上乗せか、入金額から引くか'); tbd('1回の入金額の下限と上限');
+    return `${up('無料オファー・デポジット', url('s-offers'))}${top('デポジットに入金する', '無料オファーの紹介報酬を、前もって入金しておきます')}
+      ${stats([['いまの残高', '¥' + yen(S.fresh() ? 0 : S.deposit())]])}
+      <form class="s-narrow" data-submit="s-dep" novalidate>${box('入金する額', `${field({ name: 'dep', label: '入金する額', required: 1, rule: 's-dep', mode: 'numeric', unit: '円', ph: '例：20000', hint: '5,000円〜50万円', sample: '20000' })}<div id="depbill">${depBill(0)}</div>`)}
+      ${box('お支払い方法', '<div class="c-outside"><p>お支払いは、決済会社の画面で行います（モックでは、入金が済んだことにします）</p></div>')}
+      <div class="s-edit__b">${btn({ label: '‹ 戻る', href: url('s-offers'), variant: 'sub' })}${btn({ label: '入金する', submit: true, testid: 'dep-do' })}</div></form>
+      ${note('デポジットについて', ['残高がなくなると、アフィリエイターへの報酬の付与が止まります', '使わなかった分は、払い戻しを申請できます'])}`;
+  }, { input(el) { if (el.name === 'dep') document.getElementById('depbill').innerHTML = depBill(S.num(el.value) || 0); } });
+
+  /* S34 広告を申し込む */
+  const adBill = (k, w) => { const x = S.SLOTS.find(y => y[3] === k); return bill([['掲載する枠', x[0]], ['料金', x[1]], ['お支払いの見込み', x[4] ? '¥' + yen(x[4] * w) : 'クリックの数で決まります', 1]]); };
+  page('s-ad-apply', '広告を申し込む', () => {
+    const ps = S.items().filter(i => i.status === 'on'), back = up('広告を出す', url('s-ads')); tbd('広告の掲載枠と料金'); tbd('広告の支払い方法と、掲載前の確認');
+    if (!ps.length) return `${back}${top('広告を申し込む')}${empty('販売中の商品がありません', '<p>広告は、販売中の商品だけに出せます</p>', btn({ label: '商品の一覧へ', href: url('s-products') }))}`;
+    return `${back}${top('広告を申し込む', '目立たせたい商品と、出す場所を選びます')}<form class="s-narrow" data-submit="s-ad" novalidate>${box('', `${field({ name: 'item', label: '広告に出す商品', required: 1, type: 'select', options: [['', '選んでください']].concat(ps.map(i => [i.id, i.name])) })}
+      ${choice('slot', '出す場所', S.SLOTS.map(([t, p, b, k]) => [k, t, `${p}　${b}`]), 'a', 's-choice--1')}<div class="s-two">${field({ name: 'from', label: '始める日', required: 1, type: 'date', value: '2026-12-21', hint: '申し込みの確認に3営業日ほどかかります' })}${field({ name: 'weeks', label: '期間', type: 'select', value: '1', options: [['1', '1週間'], ['2', '2週間'], ['4', '4週間']] })}</div><div id="adbill">${adBill('a', 1)}</div>`)}
+      <div class="s-edit__b">${btn({ label: '‹ 戻る', href: url('s-ads'), variant: 'sub' })}${btn({ label: '申し込む', submit: true, testid: 'ad-do' })}</div></form>${note('広告について', ['広告で出す商品には「広告」の印を付けます', '枠が空いていないときは、始める日を相談することがあります'])}`;
+  }, { input(el) { const f = el.form; if (f && f.slot) document.getElementById('adbill').innerHTML = adBill(f.slot.value, +f.weeks.value); } });
+
+  /* S36 メールの受け取り設定 */
+  page('s-mails', 'メールの受け取り設定', () => {
+    const m = Object.assign({ order: 1, msg: 1, offer: 1, aff: 1 }, Store.sel().mails); tbd('注文の速報は1件ごとか、まとめて送るか');
+    return `${top('メールの受け取り設定', '販売者として受け取るメールを選べます')}<form class="c-box s-narrow" data-submit="s-mails" novalidate><h2>受け取るメール</h2>${check({ name: 'order', label: '注文が入ったとき（速報）', checked: m.order })}${check({ name: 'msg', label: '購入者・アフィリエイターからのメッセージ', checked: m.msg })}${check({ name: 'offer', label: '無料オファーの登録があったとき', checked: m.offer })}${check({ name: 'aff', label: '新しいアフィリエイターが紹介を始めたとき', checked: m.aff })}<p class="u-note">審査の結果・開示の請求・お支払い・本人確認など、大事なお知らせは止められません</p>${btn({ label: '保存する', submit: true, testid: 'mails-do' })}</form>
+      <p>購入者としてのメールは、${link('マイページの「メールの受け取り設定」', url('mail-settings'))}で変えられます</p>`;
   });
 })();

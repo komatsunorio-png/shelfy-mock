@@ -119,7 +119,9 @@ window.SEL = (function () {
   const monthOrders = k => byDate(make(k.slice(5), MONTHS[k].spec, 30));
   const cancelled = [O('12/08', '11:20', '000032', 'p13', '井上 健太', 'cancel')];
   const waiting = () => orders().filter(o => o.status === 'wait');
-  const order = id => orders().concat(fresh() ? [] : cancelled).find(o => o.id === id) || null;
+  // 今月より前も含めたすべての注文（期間の絞り込みと、注文の詳細で使う）
+  const PAST = Object.keys(MONTHS).flatMap(monthOrders), allOrders = () => fresh() ? [] : dec.concat(PAST);
+  const order = id => allOrders().concat(fresh() ? [] : cancelled).find(o => o.id === id) || null;
   const OST = { paid: ['支払い済み', 'on'], wait: ['入金待ち', 'wait'], refund: ['返金済み', 'off'], cancel: ['取り消し済み', 'off'] };
   const affPay = o => o.aff ? Math.round(o.price * num((mine.find(m => m.id === o.p) || {}).rate || 0) / 100) : 0;
   const net = o => o.status === 'refund' ? -o.price : o.price - Math.round(o.price * FEE) - affPay(o);
@@ -128,7 +130,7 @@ window.SEL = (function () {
   const add = (day, n) => { const d = new Date(day.replace(/\//g, '-') + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); };
   const days = (a, b) => Math.round((new Date(b.replace(/\//g, '-') + 'T00:00:00') - new Date(a.replace(/\//g, '-') + 'T00:00:00')) / 864e5);
   // 受取期限：支払いの確認から14日。延ばした日があればそれを使う
-  const limit = o => { const e = (Store.sel().ext || {})[o.id]; return { day: e ? e.day : add(o.ym, 14), n: e ? e.n : 0 }; };
+  const limit = o => { const e = (Store.get().sel.ext || {})[o.id]; return { day: e ? e.day : add(o.ym, 14), n: e ? e.n : 0 }; };
 
   /* --- アフィリエイター --- */
   const affs = () => fresh() ? [] : Object.keys(AFF).map(id => {
@@ -146,15 +148,40 @@ window.SEL = (function () {
     { id: 'g5', from: 'aff', who: 'ブログ研究所', t: '紹介用の画像について', p: 'p01', day: '12/11', l: [['you', '12/11 10:03', '縦長の画像があると助かります。'], ['me', '12/11 12:30', '来週までに用意します。']] },
     { id: 'g6', from: 'aff', who: '副業ラボ', t: '紹介文の確認のお願い', p: 'p01', day: '12/09', l: [['you', '12/09 17:25', '紹介文に受講者の声を引用してもよいですか。'], ['me', '12/09 18:00', 'はい、商品ページにある声はお使いいただけます。']] }
   ];
-  // 販売者とアフィリエイターで同じやりとりを見る。w は販売者から見た向き（me=販売者）
-  const talk = (id, base) => base.concat((Store.get().sel.reply || {})[id] || [], ((Store.get().af.reply || {})[id] || []).map(e => ['you'].concat(e.slice(1)))).map((e, i) => [e, i]).sort((a, b) => (a[0][4] || 0) - (b[0][4] || 0) || a[1] - b[1]).map(x => x[0]);
+  // 販売者・アフィリエイター・購入者で同じやりとりを見る。w は販売者から見た向き（me=販売者）
+  const talk = (id, base) => base.concat((Store.get().sel.reply || {})[id] || [], ((Store.get().af.reply || {})[id] || []).concat((Store.get().bm.reply || {})[id] || []).map(e => ['you'].concat(e.slice(1)))).map((e, i) => [e, i]).sort((a, b) => (a[0][4] || 0) - (b[0][4] || 0) || a[1] - b[1]).map(x => x[0]);
   const TOLD = [{ id: 'm1', t: '年末の報酬アップのお知らせ', p: 'p01', day: '12/10', l: [['me', '12/10 10:00', '12/20〜12/31の成約は、紹介報酬を35%にします。新しいバナーも用意しました。']] }];
-  const told = a => (Store.get().sel.sent || []).filter(x => x[5] && x[6].includes(a)).map(x => ({ id: x[5], t: x[1], p: '', day: x[0], l: [['me', x[0] + ' 18:00', x[4]]] })).concat(TOLD).concat(MSG.filter(m => m.from === 'aff' && m.who === AFF[a].name)).map(m => Object.assign({}, m, { l: talk(m.id, m.l) }));
+  const told = a => (Store.get().sel.sent || []).filter(x => x[5] && x[6].includes(a)).map(x => ({ id: x[5], t: x[1], p: '', day: x[0], l: [['me', x[0] + ' 18:00', x[4]]] })).concat((Store.get().af.asked || []).filter(m => m.s === 's01').map(m => ({ id: m.id, t: m.t, p: m.p, day: '12/17', l: m.l }))).concat(TOLD).concat(MSG.filter(m => m.from === 'aff' && m.who === AFF[a].name)).map(m => Object.assign({}, m, { l: talk(m.id, m.l) }));
   const affNew = () => told('a1').filter(m => !MSG.some(x => x.id === m.id) && m.l.some(e => e[0] === 'you')).map(m => Object.assign({ from: 'aff', who: AFF.a1.name }, m, { day: '12/17', open: m.l[m.l.length - 1][0] === 'you' }));
-  const messages = () => fresh() ? [] : affNew().concat(MSG.map(m => { if (m.from === 'aff') { const l = talk(m.id, m.l); return Object.assign({}, m, { l, open: l[l.length - 1][0] === 'you' }); } const r = (Store.sel().reply || {})[m.id]; return Object.assign({}, m, r ? { open: false, l: m.l.concat(r) } : {}); }));
+  // 購入者（山田 太郎）が、商品ページなどから新しく送った質問
+  const buyNew = () => (Store.get().bm.asked || []).filter(m => m.s === 's01').map(m => ({ id: m.id, from: 'buyer', who: '山田 太郎', t: m.t, p: m.p, day: '12/17', pre: m.pre, l: m.l }));
+  // 注文の詳細から、販売者が新しく送ったもの
+  const direct = () => (Store.sel().direct || []).map(m => Object.assign({ day: '12/17' }, m));
+  const messages = () => fresh() ? [] : buyNew().concat(direct(), affNew(), MSG).map(m => { const l = m.from === 'buyer' || MSG.includes(m) ? talk(m.id, m.l) : m.l; return Object.assign({}, m, { l, open: l[l.length - 1][0] === 'you' }); });
   const unread = () => messages().filter(m => m.open);
 
-  return { FEE, fresh, num, yen, minus, esc, KIND, BILL, STAT, WHO, OST, ISSUES, AFF, MONTHS, NGW, blank, item, items, shared, told, raw: () => dec, patch, live, save, submit, typeName, priceText, nameOf, thumb, calc, split, steps, checks, plain, lawDone, idDone, pubFix, fixes, orders, monthOrders, cancelled, waiting, order, affPay, net, good, sum, add, days, limit, affs, special, messages, unread, mail };
+  /* --- 購入者への特典とお知らせ。n は [日付, 題名, 届け先, 開封, 状態, 商品（all=すべて）, 本文] --- */
+  const G0 = [{ id: 'b1', t: '添削テンプレート10種', p: 'p01', n: 412, b: '講座の第3章と一緒にお使いください。 https://example.com/' }, { id: 'b2', t: '質問会の録画（12月）', p: 'p01', n: 412, b: '12月の質問会の録画です。 https://example.com/' }];
+  const N0 = [['12/20', 'オンライン質問会のご案内', 'すべての購入者 1,038人', '—', '予約', 'all', ''], ['12/16', '添削テンプレート10種を追加しました', '売れる文章の書き方講座 の購入者 412人', '64%', '配信済み', 'p01', '特典に「添削テンプレート10種」を追加しました。'], ['11/28', '12月の更新予定', '売れる文章の書き方講座 の購入者 398人', '71%', '配信済み', 'p01', '12月は、添削テンプレートの追加と、オンライン質問会を予定しています。']];
+  const gifts = () => Store.sel().gifts || (fresh() ? [] : G0), notes = () => (Store.sel().notes || []).concat(fresh() ? [] : N0);
+  // 購入者のマイページに出す分（だれがログインしていても、山田コンテンツの設定を使う）
+  const giftsOf = p => (Store.get().sel.gifts || G0).filter(g => g.p === p), notesOf = p => (Store.get().sel.notes || []).concat(N0).filter(n => n[4] === '配信済み' && (n[5] === p || n[5] === 'all'));
+
+  /* --- デポジット --- */
+  const deposit = () => 18800 + (Store.get().sel.dep || 0) - (Store.get().sel.wd || 0);
+
+  /* --- やること（ホームと通知で同じものを使う）。[題名, 説明, 押す言葉, 行き先] --- */
+  function todo() {
+    if (fresh()) return []; const fx = fixes(), w = waiting().length, n = unread().length, u = UI.url;
+    return [pubFix() && ['公開中の商品に修正のお願いがあります（期限 12/24）', `「${esc(DATA.product('p01').name)}」期限を過ぎると、商品ページを一時的に非公開にします`, '直す', u('s-fix')], fx.length && [`審査で修正のお願いが${fx.length}件あります`, `「${esc(fx[0].name)}」商品ページの表現について`, '内容を見る', u('s-review')], n && [`返事がまだのメッセージが${n}件あります`, '購入者・アフィリエイターからのメッセージです', '読む', u('s-messages', { kind: 'open' })], w && [`入金待ちの注文が${w}件あります`, '購入者の入金が確認できると自動で受け取れるようになります', '注文を見る', u('s-unpaid')], !Store.sel().idn && ['本人確認の書類の期限が近づいています', '2027/01/31までに再提出してください', '提出する', u('s-identity')]].filter(Boolean);
+  }
+
+  const mats = () => Store.sel().mats || (fresh() ? [] : ['バナーA（青）', 'バナーB（正方形）']);
+
+  // 広告の枠。[名前, 料金, 説明, 印, 1週間の額]
+  const SLOTS = [['トップの「注目の商品」', '¥30,000／週', 'トップの棚の先頭に出ます', 'a', 30000], ['検索結果の上', '1クリック ¥40', 'キーワードに合わせて出ます', 'b', 0], ['カテゴリの先頭', '¥15,000／週', 'カテゴリ一覧の上に出ます', 'c', 15000]];
+
+  return { SLOTS, mats, gifts, notes, giftsOf, notesOf, deposit, todo, allOrders, MSG, talk, FEE, fresh, num, yen, minus, esc, KIND, BILL, STAT, WHO, OST, ISSUES, AFF, MONTHS, NGW, blank, item, items, shared, told, raw: () => dec, patch, live, save, submit, typeName, priceText, nameOf, thumb, calc, split, steps, checks, plain, lawDone, idDone, pubFix, fixes, orders, monthOrders, cancelled, waiting, order, affPay, net, good, sum, add, days, limit, affs, special, messages, unread, mail };
 })();
 
 /* --- 販売者の画面だけの部品 --- */
@@ -177,5 +204,23 @@ window.SUI = (function () {
   const pager = (page, q, n, per, p) => { const m = Math.ceil(n / per); if (m < 2) return ''; const u = i => UI.url(page, Object.assign({}, q, { p: i > 1 ? i : '' })); return `<nav class="c-pager" aria-label="ページ">${p > 1 ? `<a href="${esc(u(p - 1))}">‹ 前へ</a>` : ''}${Array.from({ length: m }, (_, i) => `<a href="${esc(u(i + 1))}"${i + 1 === p ? ' aria-current="page"' : ''}>${i + 1}</a>`).join('')}${p < m ? `<a href="${esc(u(p + 1))}">次へ ›</a>` : ''}</nav>`; };
   // 自動報酬UPの段
   const ups = (l, price, base, wide) => `<div class="s-ups">${l.map(([n, p], i) => { const r = (SEL.num(base) || 0) + (SEL.num(p) || 0); return `<p><input type="text" inputmode="numeric" name="un${i}" value="${esc(n)}" aria-label="${i + 1}段目の件数" data-nofill>件売れたら、次の注文から<input type="text" inputmode="numeric" name="up${i}" value="${esc(p)}" aria-label="${i + 1}段目の上げ幅（%）" data-nofill>%アップ${wide ? `<small data-up="${i}">（${r}%・¥${UI.yen(Math.round((SEL.num(price) || 0) * r / 100))}）</small>` : ''}${UI.act('外す', 's-up-del', { i })}</p>`; }).join('')}${l.length < 3 ? UI.act('＋ 段を足す（3段まで）', 's-up-add') : ''}</div>`;
-  return { table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, ups };
+  // 期間の絞り込み（販売者とアフィリエイターで同じ選び方）
+  const PER = [['1', '今日'], ['7', '最近7日'], ['', '今月'], ['last', '先月'], ['q3', '過去3か月'], ['range', '期間を指定']], T0 = '2026/12/17', dash = s => s.replace(/\//g, '-');
+  function range(c) {
+    const D = { 1: [T0, T0], 7: ['2026/12/11', T0], last: ['2026/11/01', '2026/11/30'], q3: ['2026/10/01', T0] };
+    let [a, b] = D[c.per] || ['2026/12/01', T0]; const day = (v, d) => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v.replace(/-/g, '/') : d;
+    if (c.per === 'range') { a = day(c.from, '2026/12/01'); b = day(c.to, T0); if (a > b) [a, b] = [b, a]; if (b > T0) b = T0; if (a < '2026/09/01') a = '2026/09/01'; if (a > b) a = b; }
+    return [a, b];
+  }
+  const period = c => { const [a, b] = range(c), d = (n, t, v) => `<label class="s-f" data-range${c.per === 'range' ? '' : ' hidden'}><span>${t}</span><input type="date" name="${n}" value="${dash(v)}" min="2026-09-01" max="2026-12-17"></label>`; return sel('per', '期間', PER, c.per) + d('from', 'はじめの日', a) + d('to', '終わりの日', b); };
+  const perInput = el => { if (el.name === 'per') document.querySelectorAll('[data-range]').forEach(e => { e.hidden = el.value !== 'range'; }); };
+  // 振込先（販売者とアフィリエイターで同じ入力欄）
+  const bank = on => { const b = x => on ? x : '', f = UI.field; return `<div class="s-two">${f({ name: 'bname', label: '金融機関', required: 1, value: b('○○銀行'), ph: '銀行名を検索', sample: '○○銀行' })}${f({ name: 'branch', label: '支店', required: 1, value: b('△△支店'), sample: '△△支店' })}${f({ name: 'btype', label: '口座の種類', required: 1, type: 'select', value: b('1'), options: [['', '選んでください'], ['1', '普通'], ['2', '当座']] })}${f({ name: 'bno', label: '口座番号', required: 1, rule: 's-acct', mode: 'numeric', max: 7, value: b('0000000'), ph: '7桁の数字', sample: '0000000' })}</div>${f({ name: 'kana', label: '口座名義（カナ）', required: 1, value: b('サンプル メイギ'), sample: 'サンプル メイギ', hint: '本人確認または法人の登記と同じ名義の口座にしてください' })}`; };
+  // 書類や画像を選ぶ欄（モックでは、選んだことにする）と、本人確認の書類
+  const slot = (id, t, small) => `<div class="c-field s-slot"><button type="button" class="s-drop" id="f-${id}" data-label="${t}" data-action="s-pick"><b>${t}</b><small>${small}</small></button><p class="c-field__e" id="f-${id}-e"></p></div>`;
+  const picked = id => (document.getElementById('f-' + id) || { dataset: {} }).dataset.on;
+  const papers = () => `<p>運転免許証・マイナンバーカード（表面のみ）・パスポートのいずれか。スマホで撮影してアップロードできます。</p><div class="s-slots">${slot('front', '表面', '画像を選ぶ／ドラッグ＆ドロップ')}${slot('back', '裏面', 'マイナンバーカードは不要です')}<div class="s-qr"><span aria-hidden="true">QR</span><small>スマホで撮影する</small></div></div>`;
+  const talk = (l, mine, names) => `<ol class="s-talk">${l.map(([w, t, b, f]) => `<li class="s-talk--${w === mine ? 'me' : 'you'}"><p><b>${names[w === mine ? 0 : 1]}</b><small>${t}</small></p><p>${esc(b).replace(/\n/g, '<br>')}</p>${f ? `<p>${UI.act('📎 ' + f, 'download', { f })}</p>` : ''}</li>`).join('')}</ol>`;
+  const attach = () => '<div class="c-field"><p class="s-lab">ファイル<span class="c-tag">任意</span></p><button type="button" class="s-drop s-drop--s" id="f-att" data-action="s-pick"><b>ファイルを選ぶ</b><small>画像・PDF（10MBまで）</small></button></div>';
+  return { range, period, perInput, bank, slot, picked, papers, talk, attach, table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, ups };
 })();
