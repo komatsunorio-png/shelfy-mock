@@ -110,7 +110,7 @@
   P.complete = { title: '購入完了', shell: 'checkout', guard: 'login', render() {
     const o = Store.findOrder(q().get('order')) || (q().get('order') ? null : Store.get().orders[0]);
     if (!o) return step(3, `<h1>購入完了</h1>${empty('注文が見つかりません', '', btn({ label: '購入履歴を見る', href: url('orders') }))}`);
-    const wait = o.status === 'wait', verb = p => ({ video: '視聴する', audio: 'ダウンロード', pdf: 'ダウンロード', sub: '最新号を読む', member: '会員用ページへ' }[p.format]);
+    const wait = o.status === 'wait', verb = p => ({ video: '視聴する', audio: 'ダウンロード', pdf: 'ダウンロード', sub: 'ダウンロード', member: '会員用ページへ' }[p.format]);
     return step(3, `<div class="p-done">${UI.icon(wait ? 'receipt' : 'review', 'c-icon--done')}<h1>${wait ? 'ご注文を受け付けました（入金待ち）' : 'ご購入ありがとうございます'}</h1><p>注文番号：<b data-testid="order-id">${esc(o.id)}</b><br>確認メールを yamada@example.com に送りました</p></div>
       <section class="c-box">${wait ? `<h2>お振込み先</h2>${UI.payInfo(o)}<p>この内容は、マイページの「購入履歴」からいつでも確認できます。</p><p>入金が確認でき次第、マイページで受け取れるようになります。</p>`
         : `<h2>購入した商品</h2><ul class="c-lines">${o.items.map(id => { const p = DATA.product(id); return `<li class="c-line"><span class="c-line__pic">${UI.cover(p)}</span><span class="c-line__t"><small>${DATA.formats[p.format]}</small><b>${esc(p.name)}</b></span>${btn({ label: verb(p), href: url('receive', { id }), size: 's', testid: 'receive-' + id })}</li>`; }).join('')}</ul>`}</section>

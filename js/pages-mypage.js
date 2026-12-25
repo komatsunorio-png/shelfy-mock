@@ -14,7 +14,7 @@
     const news = NOTICE.list('').slice(0, 4), seller = Store.isSeller(), aff = Store.isAff();
     const soon = paid.filter(x => DL.includes(DATA.product(x.id).format) && !late(x.order)).sort((a, b) => due(a.order).localeCompare(due(b.order)))[0];
     const tile = (t, n, unit, note, h, id) => `<li><a href="${h}" data-testid="sum-${id}"><span>${t}</span><b>${n}<i>${unit}</i></b><small>${note}</small></a></li>`;
-    const verb = p => ({ video: '視聴する', member: '会員用ページへ', pdf: 'ダウンロード', audio: 'ダウンロード', sub: '最新号を読む' }[p.format]);
+    const verb = p => ({ video: '視聴する', member: '会員用ページへ', pdf: 'ダウンロード', audio: 'ダウンロード', sub: 'ダウンロード' }[p.format]);
     const use = [['販売者', seller, 's-home', '山田コンテンツ'], ['アフィリエイター', aff, 'a-home', 'ブログ研究所']].filter(x => x[1]);
     const promo = (t, b, more, go) => `<article class="p-promo"><h3>${t}</h3><p>${b}</p><div class="c-btns">${btn({ label: go[0], href: url(go[1]), size: 's', testid: go[1] })}${link('くわしく見る', url(more))}</div></article>`;
     return mypage('mypage', `<h1>マイページ</h1>
@@ -52,7 +52,7 @@
     if (!lib.length) return mypage('library', `<h1>購入した商品</h1>${empty('まだ購入した商品はありません', '<p>インフォトップで購入した商品は、インフォトップのマイページで受け取れます</p>', btn({ label: '商品を探す', href: url('list') }))}`);
     const row = x => {
       const p = DATA.product(x.id), o = x.order, waiting = o.status === 'wait', month = p.format === 'sub';
-      const main = waiting ? btn({ label: '支払い方法を見る', href: url('pay-info', { order: o.id }), size: 's', testid: 'pay-info' }) : btn({ label: { video: '視聴する', member: '会員用ページへ', pdf: 'ダウンロード', audio: 'ダウンロード', sub: '最新号を読む' }[p.format], href: url('receive', { id: p.id }), size: 's', testid: 'receive-' + p.id });
+      const main = waiting ? btn({ label: '支払い方法を見る', href: url('pay-info', { order: o.id }), size: 's', testid: 'pay-info' }) : btn({ label: { video: '視聴する', member: '会員用ページへ', pdf: 'ダウンロード', audio: 'ダウンロード', sub: 'ダウンロード' }[p.format], href: url('receive', { id: p.id }), size: 's', testid: 'receive-' + p.id });
       return `<li class="p-own" data-name="${esc(p.name + DATA.sellers[p.seller].name)}"><span class="p-own__pic">${cover(p)}</span><div class="p-own__t"><small>${DATA.formats[p.format]}　｜　${month ? '2026/10/01 から継続中' : `${o.date} ${waiting ? '注文' : '購入'}`}</small>
         <p class="p-own__n">${link(p.name, url('product', { id: p.id, from: UI.here() }))}</p><small>${link(DATA.sellers[p.seller].name, url('seller', { id: p.seller }))}</small>
         ${p.format === 'video' && !waiting ? `<small>続きから（第${(les[p.id] || '2-3').replace('-', '章 ')}本目）</small>` : ''}${month ? '<small>次回のお支払い 1/1</small>' : ''}${waiting ? `<small>${status('入金待ち', 'wait')}　お支払い期限 ${o.limit}</small>` : ''}${DL.includes(p.format) && !waiting ? `<small>${late(o) ? '受取期限が過ぎています' : '受取期限 ' + due(o)}</small>` : ''}${o.times ? `<small>分割払い（1／${o.times}回 支払い済み）</small>` : ''}</div>
@@ -74,15 +74,23 @@
       ${refunded ? alert('warn', 'この商品は返金済みのため、見られません', '返金した商品は、ダウンロード・視聴ができなくなります。') : gone ? alert('warn', '受取期限が過ぎました', `ファイルを受け取れるのは、支払いの確認から14日間です${o ? `（${due(o)} まで）` : ''}。販売者は期限を14日ずつ延ばせます。受け取っていないときは、販売者に延長を相談してください。`) + `<p>${tbd('受取期限を過ぎたときの延長の頼み方')}</p>` : alert('info', '入金待ちの商品です', `入金が確認できると受け取れます。お支払い期限：${o.limit}`)}
       <div class="c-btns">${o && o.status === 'wait' && !refunded ? btn({ label: '支払い方法を見る', href: url('pay-info', { order: o.id }) }) : btn({ label: '購入履歴を見る', href: url('orders') })}${btn({ label: gone && !refunded ? '販売者に延長を相談する' : 'お問い合わせ', href: refunded ? url('contact', { type: 'refund', order: o ? o.id : '' }) : url('contact', { to: 'seller', id, type: gone ? 'limit' : '' }), variant: 'sub' })}</div>`);
     const g0 = (Store.get().af.gift || {})[id], agift = g0 === undefined ? DATA.affGift[id] : g0;   // アフィリエイターの画面で付けた特典
+    const gifts = agift ? `<section class="c-box"><h2>アフィリエイターからの特典</h2><ul class="p-files"><li><span><b>${esc(agift.t)}</b>（ブログ研究所からの特典）<br><small>${esc(agift.b)}</small>${agift.how === 'text' ? `<br>${esc(agift.x)}` : ''}</span>${agift.how === 'text' ? '' : act('ダウンロード', 'download', { f: agift.t + '.pdf' })}</li></ul><p class="u-note">この特典は、紹介したアフィリエイターが用意したものです（販売者の商品とは別です）</p></section>` : '';
+    // PDFと毎月のレポートは、画面の中では開かず、ダウンロードで受け取る
+    if (p.format === 'pdf' || p.format === 'sub') {
+      const files = p.format === 'sub' ? [['2026年12月号.pdf', '4.2MB', '最新号'], ['2026年11月号.pdf', '4.0MB'], ['2026年10月号.pdf', '3.9MB']] : [['本編.pdf', '8.6MB'], ['書き込みシート.pdf', '1.1MB']];
+      return mypage('library', `${c}<h1>商品の受け取り</h1><section class="c-box p-sub"><span class="p-own__pic">${cover(p)}</span><div><h2>${esc(p.name)}</h2><small>${DATA.formats[p.format]}　｜　${DATA.sellers[p.seller].name}</small></div></section>
+      <section class="c-box"><h2>ファイルをダウンロードする</h2>${p.format === 'sub' ? '<p>契約している間は、これまでの号も受け取れます。新しい号は毎月1日に届きます。</p>' : o ? `<p>受取期限：<b data-testid="due">${due(o)}</b> まで（支払いの確認から14日）</p>` : ''}<ul class="p-files p-files--main">${files.map(([n, m, t]) => `<li><span><b>${n}</b>${t ? '　' + status(t, 'on') : ''}<br><small>PDF　${m}</small></span>${btn({ label: 'ダウンロード', action: 'download', data: { f: n }, size: 's' })}</li>`).join('')}</ul><p class="u-note">ダウンロードしたファイルは、お使いの端末のPDFを開くアプリで見られます。${p.format === 'pdf' ? '期限を過ぎると、ここからはダウンロードできません。' : ''}</p></section>
+      ${gifts}<section class="c-box c-box--in"><h2>うまく受け取れないとき</h2><p>内容についての質問は販売者へ、ダウンロードの不具合はShelfyのお問い合わせへ。</p><p>${ask(id)}　${link('Shelfyに問い合わせる', url('contact'))}</p></section>`);
+    }
     const video = p.format === 'video', cs = video ? DATA.course : DATA.book, flat = cs.flatMap((x, i) => x.l.map((t, j) => ({ k: `${i + 1}-${j + 1}`, t, c: i })));
     const saved = Store.get().lesson[id] || (video ? '2-3' : '2-1'), asked = q().get('l'), at = Math.max(0, flat.findIndex(x => x.k === (asked || saved))), cur = flat[at], prev = flat[at - 1], next = flat[at + 1], go = x => url('receive', { id, l: x.k }), unit = video ? '本目' : '節';
     const toc = cs.map((x, i) => `<details class="c-acc p-toc"${i === cur.c ? ' open' : ''}><summary>${x.t}</summary><ol>${x.l.map((t, j) => { const k = `${i + 1}-${j + 1}`, n = flat.findIndex(f => f.k === k); return `<li><a href="${url('receive', { id, l: k })}"${n === at ? ' aria-current="true"' : ''}><i>${n === at ? '▶' : n < at ? '✓' : ''}</i>${j + 1}. ${t}</a></li>`; }).join('')}</ol></details>`).join('');
     return `<div class="l-wrap">${c}<h1 class="u-sr">${esc(p.name)}</h1><div class="p-recv"><div>
       ${!asked ? `<p class="p-resume"><a href="${go(cur)}" data-testid="resume"><b>▶ 前回の続きから${video ? '再生' : '読む'}</b>第${cur.c + 1}章 ${cur.k.split('-')[1]}. ${cur.t}${video ? '（04:12から）' : ''}</a></p>` : ''}
-      <div class="p-player p-player--${p.format}">${cover(p)}<button type="button" data-action="play" data-testid="play" aria-pressed="false">${{ video: '▶ 再生する', audio: '▶ 再生する', member: '▶ 再生する' }[p.format] || '開いて読む'}</button><p>${video ? '動画プレーヤー' : p.format === 'audio' ? '音声プレーヤー' : p.format === 'member' ? '会員用ページ（動画と記録）' : 'PDFビューア（ページ送り・拡大）'}（モックでは再生されません）</p></div>
+      <div class="p-player p-player--${p.format}">${cover(p)}<button type="button" data-action="play" data-testid="play" aria-pressed="false">${'▶ 再生する'}</button><p>${video ? '動画プレーヤー' : p.format === 'audio' ? '音声プレーヤー' : '会員用ページ（動画と記録）'}（モックでは再生されません）</p></div>
       <div class="p-now"><div><h2>第${cur.c + 1}章 ${cur.k.split('-')[1]}${unit}　${cur.t}</h2><p>${esc(p.name)}　｜　${DATA.sellers[p.seller].name}</p></div><div class="c-btns">${prev ? btn({ label: '‹ 前へ', href: go(prev), variant: 'sub', size: 's' }) : ''}${next ? btn({ label: video ? '次の動画 ›' : '次へ ›', href: go(next), size: 's', testid: 'next' }) : status('最後まで進みました', 'on')}</div></div>
-      <section class="c-box"><h2>この商品のファイル</h2>${o && DL.includes(p.format) ? `<p>受取期限：<b data-testid="due">${due(o)}</b> まで（支払いの確認から14日）</p>` : ''}<ul class="p-files">${(video ? [['添削用テンプレート.pdf', '2.4MB'], ['講座スライド_第2章.pdf', '5.1MB']] : p.format === 'audio' ? [['音声_全30本.zip', '182MB'], ['聞き取り用テキスト.pdf', '3.2MB']] : p.format === 'member' ? [['毎日の記録シート.pdf', '1.4MB']] : [['本編.pdf', '8.6MB'], ['書き込みシート.pdf', '1.1MB']]).map(([f, m]) => `<li><span>${f}（${m}）</span>${act('ダウンロード', 'download', { f })}</li>`).join('')}</ul></section>
-      ${agift ? `<section class="c-box"><h2>アフィリエイターからの特典</h2><ul class="p-files"><li><span><b>${esc(agift.t)}</b>（ブログ研究所からの特典）<br><small>${esc(agift.b)}</small>${agift.how === 'text' ? `<br>${esc(agift.x)}` : ''}</span>${agift.how === 'text' ? '' : act('ダウンロード', 'download', { f: agift.t + '.pdf' })}</li></ul><p class="u-note">この特典は、紹介したアフィリエイターが用意したものです（販売者の商品とは別です）</p></section>` : ''}
+      <section class="c-box"><h2>この商品のファイル</h2>${o && DL.includes(p.format) ? `<p>受取期限：<b data-testid="due">${due(o)}</b> まで（支払いの確認から14日）</p>` : ''}<ul class="p-files">${(video ? [['添削用テンプレート.pdf', '2.4MB'], ['講座スライド_第2章.pdf', '5.1MB']] : p.format === 'audio' ? [['音声_全30本.zip', '182MB'], ['聞き取り用テキスト.pdf', '3.2MB']] : [['毎日の記録シート.pdf', '1.4MB']]).map(([f, m]) => `<li><span>${f}（${m}）</span>${act('ダウンロード', 'download', { f })}</li>`).join('')}</ul></section>
+      ${gifts}
       <section class="c-box c-box--in"><h2>うまく見られないとき</h2><p>内容についての質問は販売者へ、再生やダウンロードの不具合はShelfyのお問い合わせへ。</p><p>${ask(id)}　${link('Shelfyに問い合わせる', url('contact'))}</p></section></div>
       <aside class="c-box p-tocs"><div class="p-block__h"><h2>目次</h2><span>${at} / ${flat.length}${video ? '本 視聴済み' : '節 読了'}</span></div><progress value="${at}" max="${flat.length}" aria-label="進み具合"></progress><p class="u-note">目次を押すと、その場面から始まります。見た位置はおぼえておき、次に開いたとき続きから見られます。</p>${toc}</aside></div></div>`;
   }, after() { const l = q().get('l'), id = q().get('id') || 'p01'; if (l && /^\d-\d$/.test(l)) Store.set({ lesson: Object.assign({}, Store.get().lesson, { [id]: l }) }); } };
@@ -110,7 +118,7 @@
   P.subscriptions = { title: '継続課金（月額）', guard: 'login', render() {
     const s = Store.get().sub, ids = Object.keys(s), done = q().get('done') === '1' && ids.find(i => s[i] === 'stopping');
     const box = id => { const p = DATA.product(id), k = s[id]; return `<article class="c-box p-sub"><span class="p-own__pic">${cover(p)}</span><div><p class="p-own__n">${link(p.name, url('product', { id, from: UI.here() }))}</p><small>${DATA.sellers[p.seller].name}　｜　月額 ¥${yen(p.price)}</small>${status({ active: '継続中', stopping: '停止待ち', ended: '解約済み' }[k], { active: 'on', stopping: 'wait', ended: 'off' }[k])}
-      <p>${k === 'active' ? '次回のお支払い：2027/01/01（' + esc((Store.cardOf(Store.get().subCard[id]) || { l: 'クレジットカード' }).l) + '）' : k === 'stopping' ? '2027/01/01で止まります。それまでは読めます（これ以降の請求はありません）' : '2026/12/31まで利用できます'}</p>
+      <p>${k === 'active' ? '次回のお支払い：2027/01/01（' + esc((Store.cardOf(Store.get().subCard[id]) || { l: 'クレジットカード' }).l) + '）' : k === 'stopping' ? '2027/01/01で止まります。それまでは受け取れます（これ以降の請求はありません）' : '2026/12/31まで利用できます'}</p>
       <p class="p-sub__l">${k === 'active' ? link('支払い方法を変える', url('card-update')) + link('お支払いの履歴', url('orders')) + btn({ label: '解約する', action: 'cancel-open', data: { id }, variant: 'danger', size: 's', testid: 'cancel-' + id }) : k === 'stopping' ? link('お支払いの履歴', url('orders')) : link('もう一度申し込む', url('product', { id }))}</p></div></article>`; };
     const sp = Store.allOrders().filter(o => o.times), next = (n, r) => Array.from({ length: n - 1 }, (_, i) => `2027/${String(i + 1).padStart(2, '0')}/17　¥${yen(r)}`).join('<br>');
     const split = sp.length ? `<section class="s-sec"><h2>分割払い</h2>${sp.map(o => { const x = part(o), p = DATA.product(o.items[0]); return `<article class="c-box p-sub"><span class="p-own__pic">${cover(p)}</span><div><p class="p-own__n">${link(p.name, url('product', { id: p.id, from: UI.here() }))}</p><small>総額 ¥${yen(o.total)}　｜　${x.n}回払い</small>${status(`1／${x.n}回 支払い済み`, 'on')}${dl([['支払い済み', `${o.date}　¥${yen(x.first)}`], ['これから', next(x.n, x.rest)]])}<p class="p-sub__l">${link('支払い方法を変える', url('card-update', { for: p.id }))}${link('お支払いの履歴', url('orders'))}</p></div></article>`; }).join('')}</section>` : '';
@@ -118,7 +126,7 @@
       <p>毎月自動でお支払いが続く商品です。解約は次回の請求日の前日まで受け付け、更新日で止まります（請求日の当日は手続きできません）。分割払いは途中で解約できません。</p>
       ${ids.length ? ids.map(box).join('') : empty('継続課金の商品はありません', '', btn({ label: '商品を探す', href: url('list', { fmt: 'sub' }) }))}${split}
       <section class="c-box c-box--in"><h2>解約の流れ</h2><p>「解約する」→ 確認のダイアログ（理由は任意）→ 受け付け（次回の更新日で停止）→ 解約の確認メール</p></section>
-      ${dialog('d-cancel', '解約しますか？', `<p><b data-cancel-name></b></p><ul class="c-dots"><li>2027/01/01（次回の更新日）で止まります。それまでは今までどおり読めます。</li><li>解約は次回の請求日の前日まで受け付けます。請求日の当日は手続きできません。</li><li>分割払いの商品は、途中で解約できません。</li></ul><fieldset class="c-radios"><legend>やめる理由（任意）</legend>${['内容が合わなかった', '価格が合わなかった', '読む時間がない', 'その他'].map(t => `<label><input type="radio" name="why" value="${t}"><span>${t}</span></label>`).join('')}</fieldset>`, btn({ label: 'やめる', action: 'close', variant: 'sub' }) + btn({ label: '解約する', action: 'cancel-do', variant: 'danger', testid: 'cancel-do' }))}`);
+      ${dialog('d-cancel', '解約しますか？', `<p><b data-cancel-name></b></p><ul class="c-dots"><li>2027/01/01（次回の更新日）で止まります。それまでは今までどおり受け取れます。</li><li>解約は次回の請求日の前日まで受け付けます。請求日の当日は手続きできません。</li><li>分割払いの商品は、途中で解約できません。</li></ul><fieldset class="c-radios"><legend>やめる理由（任意）</legend>${['内容が合わなかった', '価格が合わなかった', '読む時間がない', 'その他'].map(t => `<label><input type="radio" name="why" value="${t}"><span>${t}</span></label>`).join('')}</fieldset>`, btn({ label: 'やめる', action: 'close', variant: 'sub' }) + btn({ label: '解約する', action: 'cancel-do', variant: 'danger', testid: 'cancel-do' }))}`);
   } };
 
   /* B21 お気に入り */
@@ -133,7 +141,7 @@
   /* B22 特典・お知らせ */
   P.benefits = { title: '特典・お知らせ', guard: 'login', render: () => {
     // 販売者が「特典とお知らせ」で出したものを、買った商品ごとに並べる
-    const X = { p07: [['12/10', '年末の特別号を配信しました', '', '—', '配信済み', 'p07', '12月号の補足として、来年の見通しをまとめました。マイページの「購入した商品」から読めます。']] };
+    const X = { p07: [['12/10', '年末の特別号を配信しました', '', '—', '配信済み', 'p07', '12月号の補足として、来年の見通しをまとめました。マイページの「購入した商品」から受け取れます。']] };
     const own = Store.library().filter(x => x.order.status === 'paid').map(x => ({ p: DATA.product(x.id) })).map(x => Object.assign(x, x.p.seller === 's01' ? { g: SEL.giftsOf(x.p.id), n: SEL.notesOf(x.p.id) } : { g: [], n: X[x.p.id] || [] })).filter(x => x.g.length || x.n.length);
     const text = t => esc(t).replace(/https:\/\/[^\s&]+/g, u => `<a class="c-link" href="${url('receive', { id: 'p01' })}">資料を開く</a>`).replace(/\n/g, '<br>');
     const card = x => `<article class="c-box"><small>${DATA.sellers[x.p.seller].name}</small><h2>${link(x.p.name, url('product', { id: x.p.id, from: 'benefits.html' }))}</h2>${x.g.length ? `<h3>特典</h3>${x.g.map(g => `<p><b>${esc(g.t)}</b><br>${text(g.b)}</p>`).join('')}` : ''}${x.n.length ? `<h3>お知らせ</h3>${x.n.map(n => `<p><b>${esc(n[1])}</b>　<small>${n[0]}</small><br>${text(n[6] || '')}</p>`).join('')}` : ''}</article>`;
@@ -158,7 +166,7 @@
   P['card-update'] = { title: '支払いに使うカードの変更', guard: 'login', render() {
     const id = q().get('for') === 'p32' ? 'p32' : 'p07', p = DATA.product(id), cur = Store.cardOf(Store.get().subCard[id]);
     return mypage('subscriptions', `<p><a class="c-back" href="${url('subscriptions')}">‹ 継続課金（月額）・分割払いに戻る</a></p>${title('支払いに使うカードの変更', '毎月のお支払いに使うカードを変えます')}
-      ${q().get('state') === 'failed' ? alert('warn', '前回のお支払いができませんでした（12/01）', '12/10までにカードを変えると、「毎月届く 投資レポート」をそのまま読めます。') : ''}<section class="c-box"><h2>対象のお支払い</h2><p>${esc(p.name)}　${id === 'p32' ? '分割払い（3回）' : '月額 2,980円'}（${DATA.sellers[p.seller].name}）</p><p>今のカード：${cur ? esc(cur.l) : '登録なし'}</p></section>
+      ${q().get('state') === 'failed' ? alert('warn', '前回のお支払いができませんでした（12/01）', '12/10までにカードを変えると、「毎月届く 投資レポート」をそのまま受け取れます。') : ''}<section class="c-box"><h2>対象のお支払い</h2><p>${esc(p.name)}　${id === 'p32' ? '分割払い（3回）' : '月額 2,980円'}（${DATA.sellers[p.seller].name}）</p><p>今のカード：${cur ? esc(cur.l) : '登録なし'}</p></section>
       <form class="c-box" data-submit="card" data-for="${id}" novalidate>${UI.payPick(cur ? cur.id : '', false)}${tbd('決済方式の決定後に反映')}${btn({ label: 'このカードに変える', submit: true, block: true, testid: 'card-do' })}</form>`);
   } };
 

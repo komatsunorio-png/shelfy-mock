@@ -228,6 +228,12 @@ const FLOWS = {
     await b.go(base + 'top.html?as=guest&seed=zero'); await b.click(T('login')); await b.click(T('to-register')); await b.at('register'); await b.type('main [name=name]', '見本 花子'); await b.type('main [name=mail]', 'hanako@example.com'); await b.type('main [name=pass]', 'sample-0000'); await b.click('main [name=agree]'); await b.click(T('register-submit')); await b.at('mail-sent'); await b.click(T('verify')); await b.at('mail-verified'); await b.go(base + 'mypage.html');
     ok('まだ始めていない人には、販売とアフィリエイトの案内が出る', await b.ev(`document.querySelectorAll('.p-promo').length`) === 2); await b.click(T('start-seller')); await b.at('start-seller'); ok('案内から販売をはじめる画面へ', true);
     await b.size(375, 700); await b.go(base + 'top.html?as=member'); await b.click(T('bell')); ok('スマホ幅でも、通知の一覧が画面に収まる', await b.ev(`(r=>r.left>=0&&r.right<=375)(document.querySelector('.c-bellm__m').getBoundingClientRect())`));
+  },
+  'F24 PDFと毎月のレポートはダウンロードで受け取る': async (b, ok) => {
+    const n = `document.querySelectorAll('.p-files--main [data-action=download]').length`, none = `!document.querySelector('.p-player')&&!/ビューア|開いて読む/.test(document.querySelector('main').innerText)`;
+    await b.go(base + 'library.html?as=member&seed=done'); await b.click(T('receive-p02')); await b.at('receive'); ok('PDF：画面の中で開く部分がなく、ダウンロードが並ぶ', await b.ev(`${none}&&${n}===2`)); ok('PDF：受取期限が出る', await b.ev(`!!document.querySelector('[data-testid=due]')`));
+    await b.click('.p-files--main [data-action=download]'); ok('ダウンロードを押しても画面は変わらない', await b.ev(`location.pathname.endsWith('receive.html')`));
+    await b.go(base + 'receive.html?as=member&id=p07'); ok('毎月のレポート：これまでの号もダウンロードできる', await b.ev(`${none}&&${n}===3`)); await b.go(base + 'receive.html?as=member&seed=done&id=p01'); ok('動画は、これまでどおり画面で見る', await b.ev(`!!document.querySelector('.p-player')`));
   }
 };
 (async () => {
