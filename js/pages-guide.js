@@ -8,7 +8,7 @@
 
   /* B41 はじめての方へ */
   P.guide = { title: 'はじめての方へ', render: () => wrap('はじめての方へ', `${title('はじめての方へ', '商品を探してから、受け取るまでの流れです')}
-    ${sec('買い方', steps([['商品を探す', `カテゴリやキーワードから探せます。${link('商品を探す', url('list'))}`], ['内容を確かめる', '商品ページで、目次・受け取り方・返金の条件・レビューを確かめます。わからないことは、買う前に販売者へ質問できます。'], ['購入する', '会員登録（無料）をして、お支払い方法を選びます。'], ['マイページで受け取る', `お支払いが確認できると、${link('マイページの「購入した商品」', url('mypage'))}から見られます。配送はありません。`]]))}
+    ${sec('買い方', steps([['商品を探す', `カテゴリやキーワードから探せます。${link('商品を探す', url('list'))}`], ['内容を確かめる', '商品ページで、目次・受け取り方・返金の条件・レビューを確かめます。わからないことは、買う前に販売者へ質問できます。'], ['購入する', '会員登録（無料）をして、お支払い方法を選びます。'], ['マイページで受け取る', `お支払いが確認できると、${link('マイページの「購入した商品」', url('library'))}から見られます。配送はありません。`]]))}
     ${sec('受け取り方', dots(['動画・会員用ページ：マイページから開いて見ます。一度受け取れば、期限はありません', 'ファイル：支払いの確認から14日以内に、マイページからダウンロードします。過ぎたときは、販売者に延長を相談できます', '継続課金：契約している間、毎月の新しい号を読めます']))}
     ${sec('お支払い', `<p>クレジットカードなどが使えます。</p>${dots(['銀行振込などは、入金が確認できてから受け取れます', '分割払いの商品は、毎月決まった日に自動でお支払いします', '継続課金は、マイページからいつでも解約を申し込めます'])}${tbd('使える支払い方法は決済方式の決定後に反映')}`)}
     ${sec('インフォトップをご利用だった方', '<p>Shelfyは、インフォトップとは別のサービスです。インフォトップのIDではログインできないので、新しく会員登録してください。インフォトップで購入した商品は、インフォトップのマイページで受け取れます。</p>')}
@@ -52,10 +52,10 @@
   /* B52 レビューを書く */
   P['review-write'] = { title: 'レビューを書く', guard: 'login', render() {
     const id = q().get('id') || 'p01', p = DATA.product(id), own = p && Store.library().find(x => x.id === id && x.order.status === 'paid'), r = (Store.bm().rev || {})[id];
-    const back = `<p><a class="c-back" href="${url('mypage')}">‹ 購入した商品</a></p>`; tbd('レビューを載せる前に運営が確認するか'); tbd('販売者がレビューに返事をできるようにするか');
-    if (!own) return mypage('mypage', `${back}<h1>レビューを書く</h1>${empty('この商品のレビューは書けません', '<p>レビューは、購入してお支払いが済んだ人だけが書けます。</p>', btn({ label: '購入した商品へ', href: url('mypage') }))}`);
-    if (q().get('done') === '1' && r) return mypage('mypage', `${back}<h1>レビューを受け付けました</h1>${alert('ok', 'ありがとうございます', '内容を確認してから、商品ページに載せます。')}<section class="c-box"><h2>${esc(r.t)}</h2><p>${'★'.repeat(r.r)}${'☆'.repeat(5 - r.r)}<span class="u-sr">評価${r.r}</span></p><p>${esc(r.b).replace(/\n/g, '<br>')}</p></section><div class="c-btns">${btn({ label: '購入した商品へ', href: url('mypage') })}${btn({ label: '内容を直す', href: url('review-write', { id }), variant: 'sub' })}</div>`);
-    return mypage('mypage', `${back}${title(r ? 'レビューを直す' : 'レビューを書く', '買った人の感想は、これから選ぶ人の参考になります')}<section class="c-box p-sub"><span class="p-own__pic">${cover(p)}</span><div><h2>${esc(p.name)}</h2><small>${DATA.sellers[p.seller].name}</small></div></section>
+    const back = `<p><a class="c-back" href="${url('library')}">‹ 購入した商品</a></p>`; tbd('レビューを載せる前に運営が確認するか'); tbd('販売者がレビューに返事をできるようにするか');
+    if (!own) return mypage('library', `${back}<h1>レビューを書く</h1>${empty('この商品のレビューは書けません', '<p>レビューは、購入してお支払いが済んだ人だけが書けます。</p>', btn({ label: '購入した商品へ', href: url('library') }))}`);
+    if (q().get('done') === '1' && r) return mypage('library', `${back}<h1>レビューを受け付けました</h1>${alert('ok', 'ありがとうございます', '内容を確認してから、商品ページに載せます。')}<section class="c-box"><h2>${esc(r.t)}</h2><p>${'★'.repeat(r.r)}${'☆'.repeat(5 - r.r)}<span class="u-sr">評価${r.r}</span></p><p>${esc(r.b).replace(/\n/g, '<br>')}</p></section><div class="c-btns">${btn({ label: '購入した商品へ', href: url('library') })}${btn({ label: '内容を直す', href: url('review-write', { id }), variant: 'sub' })}</div>`);
+    return mypage('library', `${back}${title(r ? 'レビューを直す' : 'レビューを書く', '買った人の感想は、これから選ぶ人の参考になります')}<section class="c-box p-sub"><span class="p-own__pic">${cover(p)}</span><div><h2>${esc(p.name)}</h2><small>${DATA.sellers[p.seller].name}</small></div></section>
       <form class="c-box" data-submit="review" data-id="${id}" novalidate>${field({ name: 'rate', label: '評価', required: 1, type: 'select', value: r ? String(r.r) : '', options: [['', '選んでください'], ['5', '★★★★★　とても良い'], ['4', '★★★★☆　良い'], ['3', '★★★☆☆　ふつう'], ['2', '★★☆☆☆　いまひとつ'], ['1', '★☆☆☆☆　良くない']] })}${field({ name: 'rt', label: '題名', required: 1, max: 40, value: r ? r.t : '', ph: '例：とても実践的でした', hint: '40文字まで', sample: 'とても実践的でした' })}${field({ name: 'rb', label: '感想', required: 1, type: 'textarea', value: r ? r.b : '', ph: 'よかったところ、気になったところをお書きください', sample: '例が多く、すぐに試せました。' })}${field({ name: 'who', label: '年代・お仕事', optional: 1, type: 'select', value: r ? r.w : '', options: [['', '表示しない'], ['20代・会社員', '20代・会社員'], ['30代・会社員', '30代・会社員'], ['40代・会社員', '40代・会社員'], ['50代・自営業', '50代・自営業'], ['その他', 'その他']], hint: 'お名前は表示されません。選んだ内容だけが出ます' })}${btn({ label: r ? '直した内容を送る' : 'レビューを送る', submit: true, block: true, testid: 'review-do' })}</form>
       <ul class="c-dots u-note"><li>商品の内容についての質問は、${link('販売者に聞く', url('contact', { to: 'seller', id }))}から送ってください</li><li>個人の連絡先や、ほかの人を傷つける内容は載せられません</li></ul>`);
   } };
@@ -63,7 +63,7 @@
   /* B53・B54 メッセージ */
   P.messages = { title: 'メッセージ', guard: 'login', render() {
     const l = BUY.messages(); tbd('購入者が、販売者の返事をマイページで読めるようにするか');
-    return mypage('messages', `${title('メッセージ', '販売者への質問と、その返事をまとめて見られます')}${l.length ? table([['状態'], ['販売者'], ['件名'], ['商品'], ['日付'], ['']], l.map(m => [m.open ? status('新着', 'on') : m.back ? status('既読', 'off') : status('返事待ち'), esc(m.seller), `<b>${esc(m.t)}</b>`, m.p ? esc(DATA.product(m.p).name) : '—', m.day, link('読む', url('message', { id: m.id }), { testid: 'msg-' + m.id })]), 'メッセージ') : empty('まだメッセージはありません', '<p>商品ページや購入した商品の「販売者に聞く」から質問できます</p>', btn({ label: '購入した商品へ', href: url('mypage') }))}
+    return mypage('messages', `${title('メッセージ', '販売者への質問と、その返事をまとめて見られます')}${l.length ? table([['状態'], ['販売者'], ['件名'], ['商品'], ['日付'], ['']], l.map(m => [m.open ? status('新着', 'on') : m.back ? status('既読', 'off') : status('返事待ち'), esc(m.seller), `<b>${esc(m.t)}</b>`, m.p ? esc(DATA.product(m.p).name) : '—', m.day, link('読む', url('message', { id: m.id }), { testid: 'msg-' + m.id })]), 'メッセージ') : empty('まだメッセージはありません', '<p>商品ページや購入した商品の「販売者に聞く」から質問できます</p>', btn({ label: '購入した商品へ', href: url('library') }))}
       <p class="u-note">お支払い・返金・ログインの問い合わせは、${link('Shelfyのお問い合わせ', url('contact'))}へ。お返事はメールで届きます</p>`);
   } };
   P.message = { title: 'メッセージを読む', guard: 'login', render() {

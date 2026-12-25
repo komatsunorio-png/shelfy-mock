@@ -62,13 +62,16 @@
     setTimeout(() => {
       btn.removeAttribute('aria-busy'); if (sp) sp.textContent = t;
       if (Store.get().fail === 'net') {
-        $('#alert').innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', '通信できませんでした', '入力した内容は残っています。電波の状態を確かめて、もう一度お試しください。', UI.btn({ label: 'もう一度試す', action: 'retry', size: 's', testid: 'retry' }))}</div>`;
+        alertBox(btn).innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', '通信できませんでした', '入力した内容は残っています。電波の状態を確かめて、もう一度お試しください。', UI.btn({ label: 'もう一度試す', action: 'retry', size: 's', testid: 'retry' }))}</div>`;
         run.last = btn; run.fn = fn; focusAlert(); return;
       }
-      $('#alert').innerHTML = ''; fn();
+      clearAlert(); fn();
     }, 350);
   }
-  function focusAlert() { const a = $('#alert .c-alert') || $('main .c-alert--error'); if (a) { a.focus({ preventScroll: true }); a.scrollIntoView({ block: 'center' }); } }
+  // 窓の中の操作では、知らせも窓の中に出す（後ろの画面に出すと見えない）
+  const alertBox = el => { const d = el.closest('dialog[open]'); return d ? $('[data-alert]', d) : $('#alert'); };
+  const clearAlert = () => $$('#alert, [data-alert]').forEach(e => { e.innerHTML = ''; });
+  function focusAlert() { const a = $('[data-alert] .c-alert') || $('#alert .c-alert') || $('main .c-alert--error'); if (a) { a.focus({ preventScroll: true }); a.scrollIntoView({ block: 'center' }); } }
   const go = h => { location.href = h; };
 
   // 入力の確認。エラーの項目へ案内し、ほかの入力は残す
@@ -89,7 +92,9 @@
     bad[0].focus({ preventScroll: true }); bad[0].scrollIntoView({ block: 'center' }); return false;
   }
 
-  const needUser = () => { if (Store.get().user) return false; go(url('login', { next: here() })); return true; };
+  // ログインの窓。終わったら、開いていた画面（または行こうとした画面）に戻る
+  const loginOpen = next => { const d = $('#d-login'); if (!d) { go(url('login', { next: next || here() })); return; } $$('dialog[open]').forEach(x => x.close()); $('form', d).dataset.next = next || here(); d.showModal(); };
+  const needUser = () => { if (Store.get().user) return false; loginOpen(); return true; };
   const checkout = (src, items) => { Store.set({ checkout: { src, items, method: 'card', agree: false } }); go(url(Store.get().user ? 'payment' : 'auth')); };
   const toggle = (k, id) => { const l = Store.get()[k], on = l.includes(id); Store.set({ [k]: on ? l.filter(x => x !== id) : [id].concat(l) }); return !on; };
   const rerender = (keep) => { const y = scrollY; render(); scrollTo(0, y); if (keep) { const e = $(keep); if (e) e.focus({ preventScroll: true }); } };
@@ -98,6 +103,9 @@
   const ACT = {
     open: el => document.getElementById(el.dataset.for).showModal(),
     close: el => el.closest('dialog').close(),
+    'login-open': el => loginOpen(el.dataset.next),
+    'notice-open': a => NOTICE.read(UI.byNow(), [a.dataset.id]),                 // 開いた通知を既読にしてから移る
+    'notice-read': () => { NOTICE.read(UI.byNow()); rerender('h1'); toast('すべて既読にしました'); },
     focus: (el, e) => { e.preventDefault(); const t = document.getElementById(el.dataset.for); t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center' }); },
     toast: el => toast(el.dataset.t),
     download: el => toast(`「${el.dataset.f}」のダウンロードを始めました（モックのため、ファイルは保存されません）`),
@@ -119,7 +127,7 @@
     'filter-clear': () => { $$('#d-filter input').forEach(i => { i.checked = false; }); CHG['filter-count'](); },
     'filter-apply': () => go(url('list', spCond())),
     back: el => { let ok = false; try { ok = !!document.referrer && new URL(document.referrer).host === location.host && history.length > 1; } catch (e) {} if (ok) history.back(); else go(el.dataset.to); },
-    retry: () => { Store.set({ fail: '' }); $('#alert').innerHTML = ''; CheckBar.render(name); run(run.last, run.fn); }
+    retry: () => { Store.set({ fail: '' }); clearAlert(); CheckBar.render(name); run(run.last, run.fn); }
   };
   const CHG = {
     filter: el => { const c = listCond(), k = el.dataset.k; if (k === 'rate') c.rate = el.checked ? el.value : ''; else c[k] = el.checked ? c[k].concat(el.value) : c[k].filter(x => x !== el.value); go(listUrl(c, {}, 'pc-' + k + '-' + el.value)); },
@@ -133,7 +141,7 @@
     search: f => { const v = f.q.value.trim(); go(url('list', { q: v })); },
     help: f => go(url('support', { q: f.q.value.trim() })),
     login: (f, b) => { if (valid(f)) run(b, () => {
-      if (Store.get().fail === 'login') { $('#alert').innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', 'メールアドレスかパスワードが違います', '5回続けて間違えると、30分ログインできなくなります')}</div>`; setErr(f.lpass, 'もう一度入力してください'); f.lpass.value = ''; focusAlert(); return; }
+      if (Store.get().fail === 'login') { alertBox(f).innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', 'メールアドレスかパスワードが違います', '5回続けて間違えると、30分ログインできなくなります')}</div>`; setErr(f.lpass, 'もう一度入力してください'); f.lpass.value = ''; focusAlert(); return; }
       Store.become(Store.get().registered ? 'new' : 'member'); go(safe(f.dataset.next) || url(Store.get().checkout ? 'payment' : 'mypage')); }); },
     register: (f, b) => { if (valid(f)) run(b, () => { Store.set({ pending: true }); go(url('mail-sent')); }); },
     'to-confirm': (f, b) => { if (valid(f)) run(b, () => go(Store.get().checkout.method === 'card' && !Store.payCard() ? url('card-entry', { next: 'confirm.html' }) : url('confirm'))); },
@@ -160,9 +168,9 @@
     const m = e.target.closest('a[data-remember]');
     if (m && !e.ctrlKey && !e.metaKey && !e.shiftKey) history.replaceState(null, '', here() + '#' + m.id);
     if (e.target.tagName === 'DIALOG') e.target.close();               // 窓の外を押したら閉じる
-    $$('.c-acct[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+    $$('.c-drop[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.c-acct[open]').forEach(d => { d.open = false; $('summary', d).focus(); }); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.c-drop[open]').forEach(d => { d.open = false; $('summary', d).focus(); }); });
   document.addEventListener('change', e => { const c = e.target.dataset.change; if (page.input && e.target.closest('main')) page.input(e.target, e); if (c && CHG[c]) CHG[c](e.target); });
   document.addEventListener('input', e => {
     const el = e.target; if (page.input && el.closest('main')) page.input(el, e);

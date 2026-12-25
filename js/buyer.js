@@ -21,9 +21,9 @@ window.NOTICE = (function () {
   const news = role => DATA.news.filter(n => !/向け$/.test(n.kind) || n.kind === FOR[role]);
   function buyer() {
     const w = Store.allOrders().find(o => o.status === 'wait'), un = BUY.unread(), out = [];
-    if (w) out.push([`入金待ちの注文があります（お支払い期限 ${w.limit}）`, DATA.product(w.items[0]).name, '注文を見る', u('orders'), '注文']);
+    if (w) out.push([`入金待ちの注文があります（お支払い期限 ${w.limit}）`, DATA.product(w.items[0]).name, '支払い方法を見る', u('pay-info', { order: w.id }), '注文']);
     un.forEach(m => out.push([`${m.seller}から返事が届いています`, `「${m.t}」`, '読む', u('message', { id: m.id }), 'メッセージ']));
-    Store.library().filter(x => DATA.product(x.id).seller === 's01').forEach(x => SEL.notesOf(x.id).slice(0, 1).forEach(n => out.push([`お知らせ「${n[1]}」が届きました`, `山田コンテンツ　${n[0]}`, '見る', u('benefits'), '特典・お知らせ'])));
+    Store.library().filter(x => DATA.product(x.id).seller === 's01').forEach(x => SEL.notesOf(x.id).slice(0, 1).forEach(n => out.push([`お知らせ「${n[1]}」が届きました`, `山田コンテンツ　${n[0]}`, '見る', u('notice', { p: x.id }), '特典・お知らせ'])));
     return out;
   }
   // 1週間より前のお知らせは、はじめから既読にする（件数が増えすぎないように）
@@ -32,7 +32,7 @@ window.NOTICE = (function () {
     const seen = st(role)().seen || [], esc = UI.esc;
     const todo = role === 'seller' ? SEL.todo() : role === 'aff' ? AFL.todo() : buyer().map(([t, b, ...x]) => [esc(t), esc(b), ...x]);
     return todo.map(([t, b, a, href, kind]) => ({ id: 't:' + t, t, b, a, href, kind: kind || 'やること' }))
-      .concat(news(role).map(n => ({ id: n.id, t: esc(n.t), b: '', a: '読む', href: u('news-detail', { id: n.id }), kind: n.kind, date: n.date })))
+      .concat(news(role).map(n => ({ id: n.id, t: esc(n.t), b: '', a: '読む', href: role ? u('news-detail', { id: n.id }) : u('notice', { id: n.id }), kind: n.kind, date: n.date })))
       .map(x => Object.assign(x, { read: seen.includes(x.id) || !!(x.date && SEL.days(x.date, DATA.TODAY) > 7) }));
   }
   const count = role => list(role).filter(x => !x.read).length;

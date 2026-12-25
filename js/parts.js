@@ -95,7 +95,7 @@ window.UI = (function () {
 
   /* --- 入力とお知らせ --- */
   function field(o) {
-    const id = 'f-' + o.name, tag = o.required ? '<span class="c-tag c-tag--must">必須</span>' : (o.optional ? '<span class="c-tag">任意</span>' : '');
+    const id = 'f-' + (o.id || o.name), tag = o.required ? '<span class="c-tag c-tag--must">必須</span>' : (o.optional ? '<span class="c-tag">任意</span>' : '');
     const attrs = `id="${id}" name="${o.name}"${o.required ? ' data-required aria-required="true"' : ''}${o.rule ? ` data-rule="${o.rule}"` : ''}${o.sample ? ` data-sample="${esc(o.sample)}"` : ''} aria-describedby="${id}-h ${id}-e"${o.auto ? ` autocomplete="${o.auto}"` : ''}${o.readonly ? ' readonly' : ''}`;
     let ctl;
     if (o.type === 'textarea') ctl = `<textarea ${attrs} rows="${o.rows || 5}" placeholder="${esc(o.ph || '')}">${esc(o.value || '')}</textarea>`;
@@ -117,7 +117,7 @@ window.UI = (function () {
   const status = (t, kind) => `<span class="c-status c-status--${kind || 'plain'}">${esc(t)}</span>`;
 
   /* --- 確認の窓（Esc・フォーカスの移動と復帰はブラウザ標準の dialog に任せる）--- */
-  const dialog = (id, t, body, foot, variant) => `<dialog class="c-dialog${variant ? ' c-dialog--' + variant : ''}" id="${id}" aria-labelledby="${id}-t"><div class="c-dialog__in"><div class="c-dialog__top"><h2 id="${id}-t">${esc(t)}</h2><button type="button" class="c-x" data-action="close" aria-label="閉じる">✕</button></div>${body}${foot ? `<div class="c-btns">${foot}</div>` : ''}</div></dialog>`;
+  const dialog = (id, t, body, foot, variant) => `<dialog class="c-dialog${variant ? ' c-dialog--' + variant : ''}" id="${id}" aria-labelledby="${id}-t"><div class="c-dialog__in"><div class="c-dialog__top"><h2 id="${id}-t">${esc(t)}</h2><button type="button" class="c-x" data-action="close" aria-label="閉じる">✕</button></div><div data-alert></div>${body}${foot ? `<div class="c-btns">${foot}</div>` : ''}</div></dialog>`;
 
   /* --- カード ---
      公開しているモックなので、本物の番号を打てないように見本を入れて固定する */
@@ -143,15 +143,21 @@ window.UI = (function () {
   const ROLE = { seller: { name: '山田コンテンツ', label: '販売者管理', home: 's-home' }, aff: { name: 'ブログ研究所', label: 'アフィリエイター', home: 'a-home' } };
   // お問い合わせと通知は、使っている役割の枠のまま開く
   const by = role => (role === 'seller' || role === 'aff' ? { by: role } : {}), ask = role => url('contact', by(role));
-  const bell = role => { const n = NOTICE.count(role); return `<a class="c-bell" href="${url('notices', by(role))}" data-testid="bell">${icon('bell')}<span>通知${n ? `<b>${n}<span class="u-sr">件</span></b>` : ''}</span></a>`; };
+  // 通知：押すと題名の一覧が開く。題名を押すと、その内容の画面へ移る（まだ読んでいないものを先に5件まで）
+  const bell = role => {
+    const l = NOTICE.list(role), n = l.filter(x => !x.read).length, top = l.filter(x => !x.read).concat(l.filter(x => x.read)).slice(0, 5);
+    return `<details class="c-drop c-bellm"><summary class="c-bell" data-testid="bell">${icon('bell')}<span>通知${n ? `<b>${n}<span class="u-sr">件</span></b>` : ''}</span></summary><div class="c-bellm__m"><p class="c-bellm__h"><b>${n ? `まだ読んでいない通知 ${n}件` : '新しい通知はありません'}</b>${n ? act('すべて既読にする', 'notice-read', {}, '') : ''}</p>
+        ${top.length ? `<ul>${top.map(x => `<li${x.read ? '' : ' class="is-new"'}><a href="${esc(x.href)}" data-action="notice-open" data-id="${esc(x.id)}"><small>${esc(x.kind)}${x.date ? '　' + x.date.slice(5) : ''}</small>${x.t}</a></li>`).join('')}</ul>` : ''}<p><a class="c-more c-bellm__all" href="${url('notices', by(role))}">通知をすべて見る　›</a></p></div></details>`;
+  };
   function acct(role) {
-    const on = Store.isSeller(), here = status('表示中', 'on'), li = (n, sub, h, t) => h ? `<li><a href="${h}"><span>${n}<small>${sub}</small></span>${t} ›</a></li>` : `<li><span>${n}<small>${sub}</small></span>${here}</li>`;
-    const af = Store.isAff(), me = ROLE[role] ? ROLE[role].name : '山田 太郎 さん';
-    const links = role === 'aff' ? [['登録情報・振込先', 'a-profile'], ['報酬・お支払い', 'a-payments'], ['メールの受け取り', 'a-profile', 'mails'], ['お問い合わせ', 'contact']] : role === 'seller' ? [['販売者情報・特商法の表記', 's-profile'], ['本人確認と振込口座', 's-identity'], ['メールの受け取り設定', 's-mails'], ['お問い合わせ', 'contact']] : [['マイページ', 'mypage'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
-    return `<details class="c-acct"><summary data-testid="account">${me}</summary><div class="c-acct__m">
+    const on = Store.isSeller(), af = Store.isAff(), me = ROLE[role] ? ROLE[role].name : '山田 太郎 さん', page = document.body.dataset.page, buyer = role === 'buyer' && (page === 'mypage' || MY.some(m => m[1] === page && page !== 'contact'));
+    // 3つの使い方を同じ形で並べる
+    const li = (n, sub, h, now, start) => `<li${now ? ' class="is-now"' : ''}><a href="${h}"${now ? ' aria-current="true"' : ''}><span>${n}<small>${sub}</small></span>${now ? status('表示中', 'on') : (start ? 'はじめる' : '開く') + ' ›'}</a></li>`;
+    const links = role === 'aff' ? [['登録情報・振込先', 'a-profile'], ['報酬・お支払い', 'a-payments'], ['メールの受け取り', 'a-profile', 'mails'], ['お問い合わせ', 'contact']] : role === 'seller' ? [['販売者情報・特商法の表記', 's-profile'], ['本人確認と振込口座', 's-identity'], ['メールの受け取り設定', 's-mails'], ['お問い合わせ', 'contact']] : [['購入した商品', 'library'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
+    return `<details class="c-drop c-acct"><summary data-testid="account">${ROLE[role] ? me : `${icon('user-profile')}<span>${me}<small>マイページ</small></span>`}</summary><div class="c-acct__m">
         <p><b>${me}</b><small>会員番号 1234567</small></p>
-        <p class="c-acct__h">使い方を切り替える</p>
-        <ul>${li('購入者', 'マイページ・購入した商品', role === 'buyer' ? '' : url('mypage'), '切り替える')}${li('販売者', on ? '山田コンテンツ' : 'まだ始めていません', role === 'seller' ? '' : sellerUrl(), on ? '利用中' : 'はじめる')}${li('アフィリエイター', af ? 'ブログ研究所' : 'まだ始めていません', role === 'aff' ? '' : affUrl(), af ? '利用中' : 'はじめる')}</ul>
+        <p class="c-acct__h">マイページを開く</p>
+        <ul>${li('購入者', '購入した商品・注文・お支払い', url('mypage'), buyer)}${li('販売者', on ? '山田コンテンツ' : 'まだ始めていません', sellerUrl(), role === 'seller', !on)}${li('アフィリエイター', af ? 'ブログ研究所' : 'まだ始めていません', affUrl(), role === 'aff', !af)}</ul>
         <ul>${links.map(([t, p, h]) => `<li><a href="${p === 'contact' ? ask(role) : url(p, {}, h)}">${t}</a></li>`).join('')}
         <li><button type="button" data-action="logout">ログアウト</button></li></ul></div></details>`;
   }
@@ -176,22 +182,29 @@ window.UI = (function () {
     if (variant === 'seller' || variant === 'aff') return workHeader(variant);
     if (variant === 'checkout') return `<header class="c-hd c-hd--checkout"><div class="l-wrap"><a class="c-logo" href="top.html" aria-label="Shelfy トップ">${LOGO}</a><span class="c-hd__safe">安全な通信で送信しています</span></div></header>`;
     const cur = q().get('kind') || q().get('cat') || (document.body.dataset.page === 'features' ? 'features' : '');
-    const me = s.user ? acct('buyer') : `<a href="${url('auth')}" data-testid="login">ログイン</a>`;
+    // ログインは、開いている画面の上に窓を出す（ログインの画面では出さない）
+    const win = !s.user && document.body.dataset.page !== 'login', inBtn = (t, next, x) => win ? `<button type="button" data-action="login-open"${next ? ` data-next="${next}"` : ''}${x}>${t}</button>` : `<a href="${url('login', { next })}"${x}>${t}</a>`;
+    const me = s.user ? acct('buyer') : inBtn('ログイン', '', ' data-testid="login"') + inBtn(icon('user-profile') + 'マイページ', 'mypage.html', ' class="c-hd__my"');
     return `<p class="c-news"><a href="${url('news')}">お知らせ：年末年始のサポート休業について（12/29〜1/3）</a></p>
     <header class="c-hd"><div class="l-wrap c-hd__main">
       <button type="button" class="c-hd__menu" data-action="open" data-for="d-menu" aria-label="メニューを開く"><i></i><i></i><i></i></button>
       <a class="c-logo" href="top.html" aria-label="Shelfy トップ">${LOGO}</a>
       <form class="c-search" role="search" data-submit="search">${icon('search')}<input type="search" name="q" aria-label="商品を探す" placeholder="キーワード・販売者名・商品番号で探す" value="${esc(document.body.dataset.page === 'list' ? q().get('q') : '')}"><button type="submit">検索</button></form>
-      <div class="c-hd__me">${s.user ? bell('') : ''}${me}<a class="c-hd__my" href="${url('mypage')}">${icon('user-profile')}マイページ</a><a href="${url('cart')}" data-testid="cart">${icon('shopping-cart')}<span>カート (<span data-cart-count>${s.cart.length}</span>)</span></a></div></div>
+      <div class="c-hd__me">${s.user ? bell('') : ''}${me}<a href="${url('cart')}" data-testid="cart">${icon('shopping-cart')}<span>カート (<span data-cart-count>${s.cart.length}</span>)</span></a></div></div>
       <nav class="c-nav" aria-label="商品を探す"><div class="l-wrap">${NAV.map(([t, h, k]) => `<a href="${h}"${k === cur ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></nav></header>
     ${dialog('d-menu', 'メニュー', `
-      <p class="c-menu__me">${s.user ? `<b>山田 太郎 さん</b>${link('マイページ', url('mypage'))}` : `<b>ログインしていません</b>${link('ログイン・会員登録', url('auth'))}`}</p>
+      <p class="c-menu__me">${s.user ? `<b>山田 太郎 さん</b>${link('マイページ', url('mypage'))}` : `<b>ログインしていません</b>${inBtn('ログイン・会員登録', '', ' class="c-link"')}`}</p>
       ${[['探す', [['特集', url('features')], ['ランキング', url('list', { kind: 'rank' })], ['新着', url('list', { kind: 'new' })], ['カテゴリから探す', url('list')], ['レビューから探す', url('reviews')]]],
         ['お知らせ・サポート', [['はじめての方へ', url('guide')], ['お知らせ', url('news')], ['困りごと・よくある質問', url('support')], ['お問い合わせ', url('contact')]]],
         ['使い方を切り替える', [['販売者として使う', sellerUrl()], ['アフィリエイターとして使う', affUrl()]]]]
         .map(([h, l]) => `<h3>${h}</h3><ul class="c-menu">${l.map(([t, u]) => `<li><a href="${u}">${t}</a></li>`).join('')}</ul>`).join('')}
-      ${s.user ? `<ul class="c-menu"><li><button type="button" data-action="logout">ログアウト</button></li></ul>` : ''}`, '', 'left')}`;
+      ${s.user ? `<ul class="c-menu"><li><button type="button" data-action="logout">ログアウト</button></li></ul>` : ''}`, '', 'left')}${win ? loginWindow() : ''}`;
   }
+  const loginWindow = () => dialog('d-login', 'ログイン', `<form data-submit="login" novalidate>${field({ id: 'w-mail', name: 'lmail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${field({ id: 'w-pass', name: 'lpass', label: 'パスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上' })}${btn({ label: 'ログイン', submit: true, block: true, testid: 'window-login' })}<p>${link('パスワードを忘れた方', url('password-reset'))}</p></form>
+      <div class="c-box c-box--in c-newuser"><h3>はじめての方</h3><p>会員登録は無料です。インフォトップのIDではログインできないので、新しく登録してください。</p>${btn({ label: '新規会員登録へ', href: url('register'), variant: 'sub', block: true, testid: 'to-register' })}</div>`);
+
+  // 入金待ちの注文の支払い方法（購入完了の画面と、マイページから見る画面で同じ内容を出す）
+  const payInfo = o => dl([['お支払い方法', '支払い方法B（銀行振込の例）'], ['金額', '¥' + yen(o.total) + '（振込手数料はご負担ください）'], ['振込先', '○○銀行 △△支店 普通 1234567　シェルフィ（カ'], ['振込名義', `注文番号の数字「${o.id.slice(-6)}」をお名前の前に付けてください`], ['期限', `2026/${o.limit}（期限を過ぎると注文を取り消します）`]]) + tbd('振込先・期限は決済方式の決定後に反映');
 
   /* --- フッター --- */
   function footer(variant) {
@@ -205,8 +218,8 @@ window.UI = (function () {
   }
 
   /* --- マイページの枠 --- */
-  const MY = [['購入した商品', 'mypage'], ['購入履歴・領収書', 'orders'], ['継続課金（月額）', 'subscriptions'], ['お気に入り', 'favorites'], ['特典・お知らせ', 'benefits'], ['メッセージ', 'messages'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
+  const MY = [['マイページTOP', 'mypage'], ['購入した商品', 'library'], ['購入履歴・領収書', 'orders'], ['継続課金（月額）', 'subscriptions'], ['お気に入り', 'favorites'], ['特典・お知らせ', 'benefits'], ['メッセージ', 'messages'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
   const mypage = (cur, body) => { const n = BUY.unread().length; return `<div class="l-wrap l-my"><aside class="c-my"><p class="c-my__me"><b>山田 太郎 さん</b><small>会員番号 1234567</small></p><nav aria-label="マイページ"><ul>${MY.map(([t, p]) => `<li><a href="${url(p)}"${p === cur ? ' aria-current="page"' : ''}>${t}${p === 'messages' && n ? `<b>${n}<span class="u-sr">件</span></b>` : ''}</a></li>`).join('')}</ul></nav><button type="button" class="c-link" data-action="logout">ログアウト</button></aside><div class="l-my__main">${body}</div></div>`; };
 
-  return { byNow, BYP, esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, cardForm, payPick, stepper, STEPS, header, footer, mypage, work, affUrl };
+  return { byNow, BYP, esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, payInfo, cardForm, payPick, stepper, STEPS, header, footer, mypage, work, affUrl };
 })();

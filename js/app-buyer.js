@@ -27,7 +27,4 @@
   SUB['b-reply'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id; own('reply', id, ((bm().reply || {})[id] || []).concat([['you', NOW, f.body.value.trim().slice(0, 2000), file(), Date.now()]])); rerender('h1'); toast('返事を送りました'); }); };
   SUB.review = (f, b) => { if (valid(f)) run(b, () => { own('rev', f.dataset.id, { r: +f.rate.value, t: f.rt.value.trim().slice(0, 40), b: f.rb.value.trim().slice(0, 1000), w: f.who.value }); location.replace(url('review-write', { id: f.dataset.id, done: '1' })); }); };
   SUB['password-new'] = (f, b) => { if (valid(f)) run(b, () => { flash('パスワードを変えました。新しいパスワードでログインしてください'); go(url('login')); }); };
-  const role = () => (['seller', 'aff'].includes(PAGES.notices.shell) ? PAGES.notices.shell : '');
-  ACT['notice-open'] = a => NOTICE.read(role(), [a.dataset.id]);                 // 開いた通知を既読にしてから移る
-  ACT['notice-read'] = () => { NOTICE.read(role()); rerender('h1'); toast('すべて既読にしました'); };
 })();

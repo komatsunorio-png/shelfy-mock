@@ -30,6 +30,15 @@
       ${summary(ids, btn({ label: '購入手続きへ進む', action: 'to-checkout', block: true, testid: 'to-checkout' }))}</div>`);
   } };
 
+  const regForm = () => `<form data-submit="register" novalidate>
+        ${field({ name: 'name', label: 'お名前', required: 1, ph: '山田 太郎' })}${field({ name: 'mail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${field({ name: 'pass', label: 'パスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上' })}
+        ${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${url('terms')}" target="_blank" rel="noopener">利用規約</a>と<a class="c-link" href="${url('privacy')}" target="_blank" rel="noopener">個人情報の取り扱い</a>に同意する` })}
+        ${btn({ label: '登録して進む', submit: true, block: true, testid: 'register-submit' })}</form>`;
+
+  /* B59 新規会員登録（ログインの窓から）*/
+  P.register = { title: '新規会員登録', render: () => `<div class="l-wrap l-wrap--s"><h1>新規会員登録</h1><p>登録は無料です。購入した商品は、マイページでいつでも確認できます。</p>${Store.get().user ? alert('ok', 'ログインしています', '', btn({ label: 'マイページへ', href: url('mypage'), size: 's' })) : `<div class="c-box">${regForm()}</div><p>会員の方は、${link('ログイン', url('login'))}してください。</p>`}
+      <div class="c-box c-box--in"><h2>インフォトップをご利用だった方</h2><p>Shelfyは、インフォトップとは別のサービスです。インフォトップのIDではログインできないので、新しく会員登録してください。</p></div></div>` };
+
   /* B08 ログイン・会員登録 */
   P.auth = { title: 'ログイン・会員登録', shell: 'checkout', render() {
     const c = Store.get().checkout, next = UI.safe(q().get('next'));
@@ -38,16 +47,13 @@
         ${field({ name: 'lmail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${field({ name: 'lpass', label: 'パスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上' })}
         ${btn({ label: c ? 'ログインして進む' : 'ログイン', submit: true, block: true, testid: 'login-submit' })}</form><p>${link('パスワードを忘れた方', url('password-reset'))}</p>
         <div class="c-box c-box--in"><h3>インフォトップをご利用だった方</h3><p>Shelfyは、インフォトップとは別のサービスです。インフォトップのIDではログインできないので、新しく会員登録してください。</p></div></section>
-      <section class="c-box"><h2>はじめての方は会員登録</h2><p>購入した商品はマイページでいつでも受け取れます。登録は無料です。</p><form data-submit="register" novalidate>
-        ${field({ name: 'name', label: 'お名前', required: 1, ph: '山田 太郎' })}${field({ name: 'mail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${field({ name: 'pass', label: 'パスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上' })}
-        ${check({ name: 'agree', required: 1, html: `<a class="c-link" href="${url('terms')}" target="_blank" rel="noopener">利用規約</a>と<a class="c-link" href="${url('privacy')}" target="_blank" rel="noopener">個人情報の取り扱い</a>に同意する` })}
-        ${btn({ label: '登録して進む', submit: true, block: true, testid: 'register-submit' })}</form></section></div></div>`;
+      <section class="c-box"><h2>はじめての方は会員登録</h2><p>購入した商品はマイページでいつでも受け取れます。登録は無料です。</p>${regForm()}</section></div></div>`;
   } };
 
   /* B09・B10 会員登録のメール */
   const mid = b => `<div class="l-wrap l-wrap--s p-mid">${b}</div>`;
   P['mail-sent'] = { title: '確認のメールを送りました', shell: 'checkout', render: () => (Store.get().checkout ? stepper(STEPS, 1) : '') + mid(`<h1>確認のメールを送りました</h1><p>入力したメールアドレスに確認のメールを送りました。<br>メールのリンクを開くと会員登録が終わり、${Store.get().checkout ? 'お支払いに進めます' : 'マイページを使えます'}。</p><p>${tbd('リンクの有効期限は要確認')}</p>
-      <div class="c-box"><h2>メールが届かないとき</h2><p>迷惑メールのフォルダも確かめてください。</p><p>${act('確認のメールを送り直す', 'toast', { t: '確認のメールを送り直しました（モックのため送信はしません）' })}　${link('メールアドレスを直す', url('auth'))}</p></div>
+      <div class="c-box"><h2>メールが届かないとき</h2><p>迷惑メールのフォルダも確かめてください。</p><p>${act('確認のメールを送り直す', 'toast', { t: '確認のメールを送り直しました（モックのため送信はしません）' })}　${link('メールアドレスを直す', url(Store.get().checkout ? 'auth' : 'register'))}</p></div>
       <div class="c-outside"><p>ここから先は、届いたメールの中の操作です</p>${btn({ label: '（モック用）メールのリンクを開く', action: 'verify-mail', variant: 'sub', testid: 'verify' })}</div>`) };
   P['mail-verified'] = { title: 'メールアドレスの確認が済みました', shell: 'checkout', render: () => (Store.get().checkout ? stepper(STEPS, 1) : '') + mid(`<h1>メールアドレスの確認が済みました</h1><p>会員登録が終わりました。${Store.get().checkout ? 'このままお支払いに進めます。' : ''}</p><p>購入した商品は、マイページでいつでも受け取れます。</p>${Store.get().checkout ? btn({ label: 'お支払いへ進む', href: url('payment'), testid: 'to-payment' }) : btn({ label: 'マイページへ', href: url('mypage') })}`) };
 
@@ -56,7 +62,7 @@
     const bad = q().get('state') === 'error', next = UI.safe(q().get('next'));
     return `<div class="l-wrap l-wrap--s"><h1>ログイン</h1>${bad ? alert('error', 'メールアドレスかパスワードが違います', '5回続けて間違えると、30分ログインできなくなります') : ''}<form class="c-box" data-submit="login" data-next="${esc(next)}" novalidate>
       ${field({ name: 'lmail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${field({ name: 'lpass', label: 'パスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上' })}${btn({ label: 'ログイン', submit: true, block: true, testid: 'login-submit' })}</form>
-      <p>${link('パスワードを忘れた方', url('password-reset'))}</p><p>インフォトップのIDではログインできません。はじめての方は、${link('会員登録', url('auth', { next }))}をしてください。</p></div>`;
+      <p>${link('パスワードを忘れた方', url('password-reset'))}</p><p>インフォトップのIDではログインできません。はじめての方は、${link('会員登録', url('register'))}をしてください。</p></div>`;
   } };
   /* B12 パスワードの再設定 */
   P['password-reset'] = { title: 'パスワードの再設定', render: () => `<div class="l-wrap l-wrap--s"><h1>パスワードの再設定</h1><p>登録したメールアドレスに、再設定のリンクを送ります</p>${q().get('done') === '1' ? alert('ok', 'メールを送りました', '届いたメールのリンクを30分以内に開いてください。届かないときは迷惑メールのフォルダも見てください。') + `<p>${link('ログインに戻る', url('login'))}　${link('もう一度送る', url('password-reset'))}</p><div class="c-outside"><p>ここから先は、届いたメールの中の操作です</p>${btn({ label: '（モック用）メールのリンクを開く', href: url('password-new'), variant: 'sub', testid: 'to-new' })}</div>`
@@ -106,7 +112,7 @@
     if (!o) return step(3, `<h1>購入完了</h1>${empty('注文が見つかりません', '', btn({ label: '購入履歴を見る', href: url('orders') }))}`);
     const wait = o.status === 'wait', verb = p => ({ video: '視聴する', audio: 'ダウンロード', pdf: 'ダウンロード', sub: '最新号を読む', member: '会員用ページへ' }[p.format]);
     return step(3, `<div class="p-done">${UI.icon(wait ? 'receipt' : 'review', 'c-icon--done')}<h1>${wait ? 'ご注文を受け付けました（入金待ち）' : 'ご購入ありがとうございます'}</h1><p>注文番号：<b data-testid="order-id">${esc(o.id)}</b><br>確認メールを yamada@example.com に送りました</p></div>
-      <section class="c-box">${wait ? `<h2>お振込み先</h2>${dl([['金額', '¥' + yen(o.total) + '（振込手数料はご負担ください）'], ['振込先', '○○銀行 △△支店 普通 1234567　シェルフィ（カ'], ['振込名義', `注文番号の数字「${o.id.slice(-6)}」をお名前の前に付けてください`], ['期限', '2026/12/24（期限を過ぎると注文を取り消します）']])}${tbd('振込先・期限は決済方式の決定後に反映')}<p>入金が確認でき次第、マイページで受け取れるようになります。</p>`
+      <section class="c-box">${wait ? `<h2>お振込み先</h2>${UI.payInfo(o)}<p>この内容は、マイページの「購入履歴」からいつでも確認できます。</p><p>入金が確認でき次第、マイページで受け取れるようになります。</p>`
         : `<h2>購入した商品</h2><ul class="c-lines">${o.items.map(id => { const p = DATA.product(id); return `<li class="c-line"><span class="c-line__pic">${UI.cover(p)}</span><span class="c-line__t"><small>${DATA.formats[p.format]}</small><b>${esc(p.name)}</b></span>${btn({ label: verb(p), href: url('receive', { id }), size: 's', testid: 'receive-' + id })}</li>`; }).join('')}</ul>`}</section>
       <div class="c-btns">${btn({ label: 'マイページへ', href: url('mypage'), testid: 'to-mypage' })}${wait ? '' : btn({ label: '領収書を発行する', href: url('orders'), variant: 'sub' })}${btn({ label: '買い物を続ける', href: 'top.html', variant: 'sub' })}</div>`);
   } };

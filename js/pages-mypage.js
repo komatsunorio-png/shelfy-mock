@@ -8,36 +8,71 @@
   const part = o => SEL.split({ times: o.times, price: DATA.product(o.items[0]).price });
   const ST = { paid: ['支払い済み', 'on'], wait: ['入金待ち', 'wait'], refund: ['返金済み', 'off'] };
 
+  /* B57 マイページTOP */
+  P.mypage = { title: 'マイページ', guard: 'login', render() {
+    const all = Store.allOrders(), lib = Store.library(), paid = lib.filter(x => x.order.status === 'paid'), wait = all.filter(o => o.status === 'wait'), un = BUY.unread().length, sub = Store.get().sub, subs = Object.keys(sub).filter(k => sub[k] === 'active'), split = all.filter(o => o.times).length;
+    const news = NOTICE.list('').slice(0, 4), seller = Store.isSeller(), aff = Store.isAff();
+    const soon = paid.filter(x => DL.includes(DATA.product(x.id).format) && !late(x.order)).sort((a, b) => due(a.order).localeCompare(due(b.order)))[0];
+    const tile = (t, n, unit, note, h, id) => `<li><a href="${h}" data-testid="sum-${id}"><span>${t}</span><b>${n}<i>${unit}</i></b><small>${note}</small></a></li>`;
+    const verb = p => ({ video: '視聴する', member: '会員用ページへ', pdf: 'ダウンロード', audio: 'ダウンロード', sub: '最新号を読む' }[p.format]);
+    const use = [['販売者', seller, 's-home', '山田コンテンツ'], ['アフィリエイター', aff, 'a-home', 'ブログ研究所']].filter(x => x[1]);
+    const promo = (t, b, more, go) => `<article class="p-promo"><h3>${t}</h3><p>${b}</p><div class="c-btns">${btn({ label: go[0], href: url(go[1]), size: 's', testid: go[1] })}${link('くわしく見る', url(more))}</div></article>`;
+    return mypage('mypage', `<h1>マイページ</h1>
+      ${wait.length ? alert('info', `入金待ちの注文が${wait.length}件あります。お支払い期限：${wait[0].limit}`, '', link('支払い方法を見る', url('pay-info', { order: wait[0].id }), { testid: 'home-pay' })) : ''}
+      <section class="p-home"><div class="p-block__h"><h2>お知らせ</h2>${link('すべて見る', url('notices'))}</div>${news.length ? `<ul class="p-notices">${news.map(x => `<li${x.read ? '' : ' class="is-new"'}><a href="${esc(x.href)}" data-action="notice-open" data-id="${esc(x.id)}">${status(x.kind, x.read ? 'off' : 'on')}<span><b>${x.t}</b></span><em>${x.date ? x.date.slice(5) + '　' : ''}›</em></a></li>`).join('')}</ul>` : '<p>新しいお知らせはありません</p>'}</section>
+      <section class="p-home"><h2>ご利用の状況</h2><ul class="p-tiles">${tile('購入した商品', lib.length, '点', soon ? `受取期限が近い商品：${due(soon.order).slice(5)}まで` : '動画・PDF・音声など', url('library'), 'lib')}${tile('入金待ち', wait.length, '件', wait.length ? `期限 ${wait[0].limit}` : 'お支払い待ちはありません', url(wait.length ? 'pay-info' : 'orders', wait.length ? { order: wait[0].id } : {}), 'wait')}${tile('継続課金・分割払い', subs.length + split, '件', subs.length ? '次回のお支払い 01/01' : split ? '次回のお支払い 01/17' : '契約中のものはありません', url('subscriptions'), 'sub')}${tile('新着メッセージ', un, '件', un ? '販売者から返事が届いています' : '新しい返事はありません', url('messages'), 'msg')}</ul></section>
+      <section class="p-home"><div class="p-block__h"><h2>最近購入した商品</h2>${paid.length ? link('購入した商品をすべて見る', url('library')) : ''}</div>${paid.length ? `<ul class="c-lines">${paid.slice(0, 3).map(x => { const p = DATA.product(x.id); return `<li class="c-line"><span class="c-line__pic">${cover(p)}</span><span class="c-line__t"><small>${DATA.formats[p.format]}　｜　${x.order.date} 購入</small><b>${esc(p.name)}</b><small>${DATA.sellers[p.seller].name}</small></span>${btn({ label: verb(p), href: url('receive', { id: p.id }), size: 's' })}</li>`; }).join('')}</ul>` : empty('まだ購入した商品はありません', '<p>インフォトップで購入した商品は、インフォトップのマイページで受け取れます</p>', btn({ label: '商品を探す', href: url('list') }))}</section>
+      ${use.length ? `<div class="p-roles"><span>ほかの使い方</span><ul>${use.map(([t, , h, n]) => `<li>${t}（${n}）${status('利用中')}${link('画面へ', url(h))}</li>`).join('')}</ul></div>` : ''}
+      ${seller && aff ? '' : `<section class="p-home"><h2>Shelfyでできること</h2><div class="p-promos">${seller ? '' : promo('あなたの知識や経験を、商品にしませんか', '動画・PDF・音声などを、いまのアカウントのまま販売できます。登録は無料で、費用は売れたときの手数料だけです。', 'about-selling', ['販売をはじめる', 'start-seller'])}${aff ? '' : promo('気に入った商品を紹介して、報酬を受け取れます', 'ブログやSNSで商品を紹介し、購入されると報酬が入ります。いまのアカウントのまま、無料ではじめられます。', 'about-affiliate', ['アフィリエイトをはじめる', 'start-affiliate'])}</div></section>`}`);
+  } };
+
+  /* B60 入金待ちの注文の支払い方法 */
+  P['pay-info'] = { title: 'お支払い方法の確認', guard: 'login', render() {
+    const id = q().get('order'), o = id ? Store.findOrder(id) : Store.allOrders().find(x => x.status === 'wait'), back = `<p><a class="c-back" href="${url('orders')}">‹ 購入履歴・領収書</a></p>`;
+    if (!o || o.status !== 'wait') return mypage('orders', `${back}<h1>お支払い方法の確認</h1>${empty(o ? 'この注文は、入金待ちではありません' : '入金待ちの注文はありません', '', btn({ label: '購入履歴を見る', href: url('orders') }))}`);
+    return mypage('orders', `${back}<h1>お支払い方法の確認</h1>${alert('info', `${o.limit}までにお支払いください`, '入金が確認できると、購入した商品を受け取れるようになります。')}
+      <section class="c-box"><h2>お支払い方法</h2>${UI.payInfo(o)}</section>
+      <section class="c-box"><h2>ご注文の内容</h2>${dl([['注文番号', o.id], ['注文日', o.date]])}<ul class="c-lines">${o.items.map(i => product(i, { variant: 'line' })).join('')}</ul></section>
+      <div class="c-btns">${btn({ label: '購入履歴を見る', href: url('orders'), variant: 'sub' })}${btn({ label: 'お支払いについて問い合わせる', href: url('contact', { type: 'pay' }), variant: 'sub' })}</div>`);
+  } };
+
+  /* B58 お知らせの詳細（マイページの中）*/
+  P.notice = { title: 'お知らせの詳細', guard: 'login', render() {
+    const back = `<p><a class="c-back" href="${url('notices')}">‹ 通知の一覧</a></p>`, pid = q().get('p'), own = pid && Store.library().find(x => x.id === pid), s = own && SEL.notesOf(pid)[0], n = pid ? null : NOTICE.news('').find(x => x.id === q().get('id'));
+    if (s) return mypage('', `${back}<p>${s[0]}　${status('販売者から')}</p><h1>${esc(s[1])}</h1><p>${DATA.sellers[DATA.product(pid).seller].name}　｜　${link(DATA.product(pid).name, url('receive', { id: pid }))}</p><section class="c-box"><p>${esc(s[6] || '').replace(/\n/g, '<br>')}</p></section><p>${link('特典・お知らせの一覧へ', url('benefits'))}</p>`);
+    if (!n) return mypage('', `${back}<h1>お知らせ</h1>${empty('このお知らせは見つかりませんでした', '', btn({ label: '通知の一覧へ', href: url('notices') }))}`);
+    return mypage('', `${back}<p>${n.date}　${status(n.kind)}</p><h1>${n.t}</h1><section class="c-box">${n.b.map(x => `<p>${x}</p>`).join('')}</section>`);
+  } };
+
   /* B16 購入した商品 */
-  P.mypage = { title: '購入した商品', guard: 'login', render() {
+  P.library = { title: '購入した商品', guard: 'login', render() {
     const kinds = { '': 'すべて', mv: '動画・会員用ページ', pa: 'PDF・音声', sub: '継続課金' }, k = kinds[q().get('kind')] ? q().get('kind') : '', w = q().get('q') || '';
     const inKind = f => !k || (k === 'mv' && ['video', 'member'].includes(f)) || (k === 'pa' && ['pdf', 'audio'].includes(f)) || k === f;
-    const lib = Store.library(), l = lib.filter(x => inKind(DATA.product(x.id).format)), wait = Store.allOrders().find(o => o.status === 'wait'), seller = Store.isSeller(), les = Store.get().lesson;
-    const roles = `<div class="p-roles"><span>あなたの使い方</span><ul><li>購入者 ${status('表示中', 'on')}</li><li>販売者 ${seller ? status('利用中') + link('画面へ', url('s-home')) : status('未開始') + link('はじめる', url('start-seller'))}</li><li>アフィリエイター ${Store.isAff() ? status('利用中') + link('画面へ', url('a-home')) : status('未開始') + link('はじめる', url('start-affiliate'))}</li></ul></div>`;
-    if (!lib.length) return mypage('mypage', `<h1>購入した商品</h1>${roles}${empty('まだ購入した商品はありません', '<p>インフォトップで購入した商品は、インフォトップのマイページで受け取れます</p>', btn({ label: '商品を探す', href: url('list') }))}`);
+    const lib = Store.library(), l = lib.filter(x => inKind(DATA.product(x.id).format)), wait = Store.allOrders().find(o => o.status === 'wait'), les = Store.get().lesson;
+    if (!lib.length) return mypage('library', `<h1>購入した商品</h1>${empty('まだ購入した商品はありません', '<p>インフォトップで購入した商品は、インフォトップのマイページで受け取れます</p>', btn({ label: '商品を探す', href: url('list') }))}`);
     const row = x => {
       const p = DATA.product(x.id), o = x.order, waiting = o.status === 'wait', month = p.format === 'sub';
-      const main = waiting ? btn({ label: '入金待ち', disabled: true, size: 's' }) : btn({ label: { video: '視聴する', member: '会員用ページへ', pdf: 'ダウンロード', audio: 'ダウンロード', sub: '最新号を読む' }[p.format], href: url('receive', { id: p.id }), size: 's', testid: 'receive-' + p.id });
+      const main = waiting ? btn({ label: '支払い方法を見る', href: url('pay-info', { order: o.id }), size: 's', testid: 'pay-info' }) : btn({ label: { video: '視聴する', member: '会員用ページへ', pdf: 'ダウンロード', audio: 'ダウンロード', sub: '最新号を読む' }[p.format], href: url('receive', { id: p.id }), size: 's', testid: 'receive-' + p.id });
       return `<li class="p-own" data-name="${esc(p.name + DATA.sellers[p.seller].name)}"><span class="p-own__pic">${cover(p)}</span><div class="p-own__t"><small>${DATA.formats[p.format]}　｜　${month ? '2026/10/01 から継続中' : `${o.date} ${waiting ? '注文' : '購入'}`}</small>
         <p class="p-own__n">${link(p.name, url('product', { id: p.id, from: UI.here() }))}</p><small>${link(DATA.sellers[p.seller].name, url('seller', { id: p.seller }))}</small>
-        ${p.format === 'video' && !waiting ? `<small>続きから（第${(les[p.id] || '2-3').replace('-', '章 ')}本目）</small>` : ''}${month ? '<small>次回のお支払い 1/1</small>' : ''}${waiting ? `<small>お支払い期限 ${o.limit}</small>` : ''}${DL.includes(p.format) && !waiting ? `<small>${late(o) ? '受取期限が過ぎています' : '受取期限 ' + due(o)}</small>` : ''}${o.times ? `<small>分割払い（1／${o.times}回 支払い済み）</small>` : ''}</div>
+        ${p.format === 'video' && !waiting ? `<small>続きから（第${(les[p.id] || '2-3').replace('-', '章 ')}本目）</small>` : ''}${month ? '<small>次回のお支払い 1/1</small>' : ''}${waiting ? `<small>${status('入金待ち', 'wait')}　お支払い期限 ${o.limit}</small>` : ''}${DL.includes(p.format) && !waiting ? `<small>${late(o) ? '受取期限が過ぎています' : '受取期限 ' + due(o)}</small>` : ''}${o.times ? `<small>分割払い（1／${o.times}回 支払い済み）</small>` : ''}</div>
         <div class="p-own__b">${main}<p>${waiting ? '' : link((Store.bm().rev || {})[p.id] ? 'レビューを直す' : 'レビューを書く', url('review-write', { id: p.id })) + link('領収書', url('receipt', { order: o.id }), { blank: true })}${ask(p.id)}</p></div></li>`;
     };
-    return mypage('mypage', `<h1>購入した商品</h1>${roles}
-      ${wait ? alert('info', `入金待ちの注文が1件あります。お支払い期限：${wait.limit}`, '', link('確認する', url('orders'))) : ''}
-      <div class="p-own__bar">${tabs(Object.entries(kinds).map(([v, t]) => [v ? t : `${t}（${lib.length}）`, url('mypage', { kind: v }), v === k]), '商品の種類')}<label class="p-own__q"><span class="u-sr">商品名・販売者名で探す</span><input type="search" placeholder="商品名で探す" value="${esc(w)}" data-input="own-filter"></label></div>
-      ${l.length ? `<ul class="p-owns">${l.map(row).join('')}</ul>` : ''}<div data-own-empty${l.length ? ' hidden' : ''}>${empty('あてはまる商品はありません', '', btn({ label: 'すべて表示する', href: url('mypage'), variant: 'sub' }))}</div>`);
+    return mypage('library', `<h1>購入した商品</h1>
+      ${wait ? alert('info', `入金待ちの注文が1件あります。お支払い期限：${wait.limit}`, '', link('支払い方法を見る', url('pay-info', { order: wait.id }))) : ''}
+      <div class="p-own__bar">${tabs(Object.entries(kinds).map(([v, t]) => [v ? t : `${t}（${lib.length}）`, url('library', { kind: v }), v === k]), '商品の種類')}<label class="p-own__q"><span class="u-sr">商品名・販売者名で探す</span><input type="search" placeholder="商品名で探す" value="${esc(w)}" data-input="own-filter"></label></div>
+      ${l.length ? `<ul class="p-owns">${l.map(row).join('')}</ul>` : ''}<div data-own-empty${l.length ? ' hidden' : ''}>${empty('あてはまる商品はありません', '', btn({ label: 'すべて表示する', href: url('library'), variant: 'sub' }))}</div>`);
   } };
 
   /* B17 商品の受け取り */
   P.receive = { title: '商品の受け取り', guard: 'login', render() {
     const id = q().get('id') || 'p01', p = DATA.product(id), st = q().get('state');
     const o = Store.allOrders().find(x => x.items.includes(id)), refunded = st === 'refunded' || (o && o.status === 'refund'), gone = st === 'expired' || (p && o && o.status === 'paid' && DL.includes(p.format) && late(o));
-    if (!p || (!o && !st)) return mypage('mypage', `<h1>商品の受け取り</h1>${empty('この商品は購入していません', '', btn({ label: '購入した商品へ', href: url('mypage') }) + (p ? btn({ label: '商品ページを見る', href: url('product', { id }), variant: 'sub' }) : ''))}`);
-    const c = crumbs([['マイページ', url('mypage')], ['購入した商品', url('mypage')], [p.name]]);
-    if (refunded || gone || (o && o.status === 'wait')) return mypage('mypage', `${c}<h1>${esc(p.name)}</h1>
+    if (!p || (!o && !st)) return mypage('library', `<h1>商品の受け取り</h1>${empty('この商品は購入していません', '', btn({ label: '購入した商品へ', href: url('library') }) + (p ? btn({ label: '商品ページを見る', href: url('product', { id }), variant: 'sub' }) : ''))}`);
+    const c = crumbs([['マイページ', url('mypage')], ['購入した商品', url('library')], [p.name]]);
+    if (refunded || gone || (o && o.status === 'wait')) return mypage('library', `${c}<h1>${esc(p.name)}</h1>
       ${refunded ? alert('warn', 'この商品は返金済みのため、見られません', '返金した商品は、ダウンロード・視聴ができなくなります。') : gone ? alert('warn', '受取期限が過ぎました', `ファイルを受け取れるのは、支払いの確認から14日間です${o ? `（${due(o)} まで）` : ''}。販売者は期限を14日ずつ延ばせます。受け取っていないときは、販売者に延長を相談してください。`) + `<p>${tbd('受取期限を過ぎたときの延長の頼み方')}</p>` : alert('info', '入金待ちの商品です', `入金が確認できると受け取れます。お支払い期限：${o.limit}`)}
-      <div class="c-btns">${btn({ label: '購入履歴を見る', href: url('orders') })}${btn({ label: gone && !refunded ? '販売者に延長を相談する' : 'お問い合わせ', href: refunded ? url('contact', { type: 'refund', order: o ? o.id : '' }) : url('contact', { to: 'seller', id, type: gone ? 'limit' : '' }), variant: 'sub' })}</div>`);
+      <div class="c-btns">${o && o.status === 'wait' && !refunded ? btn({ label: '支払い方法を見る', href: url('pay-info', { order: o.id }) }) : btn({ label: '購入履歴を見る', href: url('orders') })}${btn({ label: gone && !refunded ? '販売者に延長を相談する' : 'お問い合わせ', href: refunded ? url('contact', { type: 'refund', order: o ? o.id : '' }) : url('contact', { to: 'seller', id, type: gone ? 'limit' : '' }), variant: 'sub' })}</div>`);
     const g0 = (Store.get().af.gift || {})[id], agift = g0 === undefined ? DATA.affGift[id] : g0;   // アフィリエイターの画面で付けた特典
     const video = p.format === 'video', cs = video ? DATA.course : DATA.book, flat = cs.flatMap((x, i) => x.l.map((t, j) => ({ k: `${i + 1}-${j + 1}`, t, c: i })));
     const saved = Store.get().lesson[id] || (video ? '2-3' : '2-1'), asked = q().get('l'), at = Math.max(0, flat.findIndex(x => x.k === (asked || saved))), cur = flat[at], prev = flat[at - 1], next = flat[at + 1], go = x => url('receive', { id, l: x.k }), unit = video ? '本目' : '節';
@@ -56,7 +91,7 @@
   P.orders = { title: '購入履歴・領収書', guard: 'login', render() {
     const ys = ['2026', '2025', '2024', 'old'], y = ys.includes(q().get('year')) ? q().get('year') : '2026', l = Store.allOrders().filter(o => o.date.startsWith(y));
     return mypage('orders', `<h1>購入履歴・領収書</h1>${tabs(ys.map(v => [v === 'old' ? 'それ以前' : v + '年', url('orders', { year: v }), v === y]), '年')}
-      ${l.length ? `<table class="c-table"><thead><tr><th>注文日</th><th>注文番号</th><th>商品</th><th>金額</th><th>状態</th><th>領収書</th></tr></thead><tbody>${l.map(o => { const p = DATA.product(o.items[0]); return `<tr><td data-l="注文日">${o.date.slice(5)}</td><td data-l="注文番号">${o.id}</td><td data-l="商品">${link(p.name + (o.note ? `（${o.note}）` : '') + (o.items.length > 1 ? ` ほか${o.items.length - 1}点` : ''), url('receive', { id: p.id }))}<br>${ask(p.id)}${o.status === 'paid' ? '　' + link('返金を相談する', url('contact', { type: 'refund', order: o.id })) : ''}</td><td data-l="金額">¥${yen(o.total)}${o.times ? `<br><small>${o.times}回払い（1回目 ¥${yen(part(o).first)}）</small>` : ''}</td><td data-l="状態">${status(...ST[o.status])}</td><td data-l="領収書">${o.status === 'paid' ? link('開く ↗', url('receipt', { order: o.id }), { blank: true, testid: 'receipt-' + o.id }) : '発行できません'}</td></tr>`; }).join('')}</tbody></table>` : empty('この期間の注文はありません', '')}
+      ${l.length ? `<table class="c-table"><thead><tr><th>注文日</th><th>注文番号</th><th>商品</th><th>金額</th><th>状態</th><th>領収書</th></tr></thead><tbody>${l.map(o => { const p = DATA.product(o.items[0]); return `<tr><td data-l="注文日">${o.date.slice(5)}</td><td data-l="注文番号">${o.id}</td><td data-l="商品">${link(p.name + (o.note ? `（${o.note}）` : '') + (o.items.length > 1 ? ` ほか${o.items.length - 1}点` : ''), url('receive', { id: p.id }))}<br>${ask(p.id)}${o.status === 'paid' ? '　' + link('返金を相談する', url('contact', { type: 'refund', order: o.id })) : ''}</td><td data-l="金額">¥${yen(o.total)}${o.times ? `<br><small>${o.times}回払い（1回目 ¥${yen(part(o).first)}）</small>` : ''}</td><td data-l="状態">${status(...ST[o.status])}${o.status === 'wait' ? `<br><small>期限 ${o.limit}</small><br>${link('支払い方法を見る', url('pay-info', { order: o.id }), { testid: 'pay-' + o.id })}` : ''}</td><td data-l="領収書">${o.status === 'paid' ? link('開く ↗', url('receipt', { order: o.id }), { blank: true, testid: 'receipt-' + o.id }) : '発行できません'}</td></tr>`; }).join('')}</tbody></table>` : empty('この期間の注文はありません', '')}
       <section class="c-box c-box--in"><h2>領収書について</h2><ul class="c-dots"><li>宛名と但し書きを入れてPDFで発行できます。何度でも再発行できます（再発行の表示が付きます）</li><li>入金待ち・返金済みの注文は発行できません</li><li>返金の条件と流れは、${link('返金について', url('refund'))}をご覧ください</li></ul>${tbd('発行者名・インボイスは要確認')}</section>`);
   } };
 
