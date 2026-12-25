@@ -75,7 +75,7 @@
   P.subscriptions = { title: '継続課金（月額）', guard: 'login', render() {
     const s = Store.get().sub, ids = Object.keys(s), done = q().get('done') === '1' && ids.find(i => s[i] === 'stopping');
     const box = id => { const p = DATA.product(id), k = s[id]; return `<article class="c-box p-sub"><span class="p-own__pic">${cover(p)}</span><div><p class="p-own__n">${link(p.name, url('product', { id, from: UI.here() }))}</p><small>${DATA.sellers[p.seller].name}　｜　月額 ¥${yen(p.price)}</small>${status({ active: '継続中', stopping: '停止待ち', ended: '解約済み' }[k], { active: 'on', stopping: 'wait', ended: 'off' }[k])}
-      <p>${k === 'active' ? '次回のお支払い：2027/01/01（クレジットカード）' : k === 'stopping' ? '2027/01/01で止まります。それまでは読めます（これ以降の請求はありません）' : '2026/12/31まで利用できます'}</p>
+      <p>${k === 'active' ? '次回のお支払い：2027/01/01（' + esc((Store.cardOf(Store.get().subCard[id]) || { l: 'クレジットカード' }).l) + '）' : k === 'stopping' ? '2027/01/01で止まります。それまでは読めます（これ以降の請求はありません）' : '2026/12/31まで利用できます'}</p>
       <p class="p-sub__l">${k === 'active' ? link('支払い方法を変える', url('card-update')) + link('お支払いの履歴', url('orders')) + btn({ label: '解約する', action: 'cancel-open', data: { id }, variant: 'danger', size: 's', testid: 'cancel-' + id }) : k === 'stopping' ? link('お支払いの履歴', url('orders')) : link('もう一度申し込む', url('product', { id }))}</p></div></article>`; };
     const sp = Store.allOrders().filter(o => o.times), next = (n, r) => Array.from({ length: n - 1 }, (_, i) => `2027/${String(i + 1).padStart(2, '0')}/17　¥${yen(r)}`).join('<br>');
     const split = sp.length ? `<section class="s-sec"><h2>分割払い</h2>${sp.map(o => { const x = part(o), p = DATA.product(o.items[0]); return `<article class="c-box p-sub"><span class="p-own__pic">${cover(p)}</span><div><p class="p-own__n">${link(p.name, url('product', { id: p.id, from: UI.here() }))}</p><small>総額 ¥${yen(o.total)}　｜　${x.n}回払い</small>${status(`1／${x.n}回 支払い済み`, 'on')}${dl([['支払い済み', `${o.date}　¥${yen(x.first)}`], ['これから', next(x.n, x.rest)]])}<p class="p-sub__l">${link('支払い方法を変える', url('card-update', { for: p.id }))}${link('お支払いの履歴', url('orders'))}</p></div></article>`; }).join('')}</section>` : '';
@@ -107,11 +107,10 @@
 
   /* B23 登録情報 */
   P.account = { title: '登録情報・パスワード', guard: 'login', render: () => {
-    const f = UI.safe(q().get('from')), back = f === 'payment.html' ? 'お支払いに戻る' : f === 'confirm.html' ? 'ご注文内容の確認に戻る' : '';
-    return mypage('account', `${back ? `<p><a class="c-back" href="${f}" data-testid="back">‹ ${back}</a></p>` : ''}<h1>登録情報・パスワード</h1>
+    return mypage('account', `<h1>登録情報・パスワード</h1>
       <form class="c-box" data-submit="save" data-msg="登録情報を保存しました" novalidate><h2>登録情報</h2>${field({ name: 'name', label: 'お名前', required: 1, value: '山田 太郎' })}${field({ name: 'mail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', value: 'yamada@example.com', hint: '変えると、新しいアドレスに確認のメールを送ります' })}${field({ name: 'birth', label: '生年月日', optional: 1, value: '1985/04/01' })}${btn({ label: '保存する', submit: true })}</form>
       <form class="c-box" data-submit="save" data-msg="パスワードを変えました" data-clear="1" novalidate><h2>パスワードを変える</h2>${field({ name: 'old', label: '今のパスワード', required: 1, type: 'password' })}${field({ name: 'pass', label: '新しいパスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上', hint: '英字と数字をまぜてください' })}${btn({ label: 'パスワードを変える', submit: true, variant: 'sub' })}</form>
-      <section class="c-box"><h2>お支払い方法</h2><p>カードの情報はShelfyに保存しません。購入のたびに、決済会社の入力欄で入れます。</p>${link('月額の商品のカードを変える（継続課金）', url('subscriptions'))}</section>
+      <section class="c-box"><h2>お支払い方法</h2><p>登録したカードは、次の購入でそのまま選べます。カード番号は決済会社が預かり、Shelfyには保存しません。</p><ul class="p-mycards">${Store.get().cards.map(c => `<li><span>${esc(c.l)}</span>${Store.cardInUse(c.id) ? '<small>毎月のお支払いで使用中</small>' : UI.act('削除', 'card-remove', { id: c.id }, '')}</li>`).join('') || '<li>登録済みのカードはありません</li>'}</ul><p>${Store.nextCard() ? link('＋ 新しいカードを登録する', url('card-entry', { next: 'account.html' }), { testid: 'new-card' }) : '登録できるカードは5枚までです'}</p>${link('毎月のお支払いに使うカードを変える（継続課金・分割払い）', url('subscriptions'))}</section>
       <section class="c-box"><h2>退会する</h2><p>退会すると、購入した商品を見られなくなります。継続課金・販売中の商品・受け取り前の売上や報酬がある場合は、先に手続きが必要です。</p>${link('退会の手続きへ', url('withdraw'), { testid: 'to-withdraw' })}</section>`);
   } };
 
@@ -120,10 +119,13 @@
       <section class="c-box"><h2>Shelfyからのメール</h2>${check({ name: 'm1', checked: 1, label: 'おすすめ・特集のお知らせ（週1回ほど）' })}${check({ name: 'm2', checked: 1, label: 'お気に入りの値下げ・販売終了' })}</section>
       <section class="c-box"><div class="p-block__h"><h2>販売者からのメール（メルマガ）</h2>${tbd('個人情報の扱いは要確認')}</div>${check({ name: 'm3', checked: 1, label: '山田コンテンツ' })}${check({ name: 'm4', checked: 1, label: 'マネー通信' })}${check({ name: 'm5', label: 'ヘルスラボ' })}</section>${btn({ label: '保存する', submit: true })}</form><p>${link('メールのリンクから止める画面を見る（例）', url('unsubscribe'))}</p>`) };
 
-  /* B25 カードの登録し直し */
-  P['card-update'] = { title: 'カードの登録し直し', guard: 'login', render: () => mypage('subscriptions', `<p><a class="c-back" href="${url('subscriptions')}">‹ 継続課金（月額）に戻る</a></p>${title('カードの登録し直し', '継続課金のお支払いに使うカードを変えます')}
-      ${q().get('state') === 'failed' ? alert('warn', '前回のお支払いができませんでした（12/01）', '12/10までにカードを登録し直すと、「毎月届く 投資レポート」をそのまま読めます。') : ''}<section class="c-box"><h2>対象のお支払い</h2><p>${esc(DATA.product(q().get('for') === 'p32' ? 'p32' : 'p07').name)}　${q().get('for') === 'p32' ? '分割払い（3回）' : '月額 2,980円'}（${DATA.sellers[DATA.product(q().get('for') === 'p32' ? 'p32' : 'p07').seller].name}）</p></section>
-      <form class="c-box" data-submit="card" novalidate><div class="c-outside"><p>カード情報は決済会社に直接送られ、Shelfyには保存されません（モックでは入力できません）</p></div>${field({ name: 'c1', label: 'カード番号', required: 1, value: '見本のカード ****1234', readonly: 1 })}${field({ name: 'c2', label: '有効期限', required: 1, value: 'MM / YY', readonly: 1 })}${field({ name: 'c3', label: 'セキュリティコード', required: 1, value: '***', readonly: 1 })}${field({ name: 'c4', label: 'カードの名義', required: 1, value: 'TARO YAMADA', readonly: 1 })}${tbd('決済方式の決定後に反映')}${btn({ label: 'このカードで登録し直す', submit: true, block: true })}</form>`) };
+  /* B25 支払いに使うカードの変更 */
+  P['card-update'] = { title: '支払いに使うカードの変更', guard: 'login', render() {
+    const id = q().get('for') === 'p32' ? 'p32' : 'p07', p = DATA.product(id), cur = Store.cardOf(Store.get().subCard[id]);
+    return mypage('subscriptions', `<p><a class="c-back" href="${url('subscriptions')}">‹ 継続課金（月額）・分割払いに戻る</a></p>${title('支払いに使うカードの変更', '毎月のお支払いに使うカードを変えます')}
+      ${q().get('state') === 'failed' ? alert('warn', '前回のお支払いができませんでした（12/01）', '12/10までにカードを変えると、「毎月届く 投資レポート」をそのまま読めます。') : ''}<section class="c-box"><h2>対象のお支払い</h2><p>${esc(p.name)}　${id === 'p32' ? '分割払い（3回）' : '月額 2,980円'}（${DATA.sellers[p.seller].name}）</p><p>今のカード：${cur ? esc(cur.l) : '登録なし'}</p></section>
+      <form class="c-box" data-submit="card" data-for="${id}" novalidate>${UI.payPick(cur ? cur.id : '', false)}${tbd('決済方式の決定後に反映')}${btn({ label: 'このカードに変える', submit: true, block: true, testid: 'card-do' })}</form>`);
+  } };
 
   /* B26・B27 退会 */
   P.withdraw = { title: '退会の手続き', guard: 'login', render() {

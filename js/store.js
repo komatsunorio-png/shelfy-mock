@@ -8,7 +8,9 @@ window.Store = (function () {
     registered: false,          // このモックで会員登録をしたか（次のログインも同じ人として扱う）
     pending: false,             // 会員登録メールの確認待ち
     cart: [],
-    checkout: null,             // { src:'cart'|'now'|'sub', items:[], method:'card'|'b', agree:false }
+    checkout: null,             // { src:'cart'|'now'|'sub', items:[], method:'card'|'b', card:'c1', agree:false }
+    cards: [{ id: 'c1', l: 'VISA ****1234' }],   // 登録済みのカード（見本の名前だけ。入力された番号は持たない）
+    subCard: { p07: 'c1' },     // 継続課金・分割払いで使っているカード
     orders: [],                 // このモックで確定した注文
     fav: ['p01', 'p05', 'p07', 'p03', 'p02', 'p15'],
     follow: ['s01', 's07', 's11'],
@@ -54,8 +56,9 @@ window.Store = (function () {
   // 利用者の切り替え。登録したばかりの人は、お気に入りも契約もない状態から始まる
   function become(user) {
     const s = get(), f = first();
-    if (user === 'new' && !s.registered) set({ fav: [], follow: [], sub: {}, orders: [] });
+    if (user === 'new' && !s.registered) set({ fav: [], follow: [], sub: {}, orders: [], cards: [], subCard: {} });
     if (user === 'member' && !s.fav.length && !s.follow.length) set({ fav: f.fav, follow: f.follow, sub: Object.assign({}, f.sub, s.sub) });
+    if (user === 'member' && !s.cards.length) set({ cards: f.cards, subCard: f.subCard });
     set({ user, pending: false, registered: user === 'new' });
   }
 
@@ -72,6 +75,14 @@ window.Store = (function () {
     return out;
   }
 
+  // カード：見本を1枚ずつ登録する。決済会社の側に番号があり、こちらには下4桁の表示だけがある想定
+  const SAMPLE = ['VISA ****1234', 'Mastercard ****5678', 'JCB ****9012', 'VISA ****3456', 'American Express ****7890'];
+  const nextCard = () => SAMPLE.find(l => !get().cards.some(c => c.l === l)) || '';
+  function addCard() { const l = nextCard(); if (!l) return ''; const id = 'c' + (SAMPLE.indexOf(l) + 1); set({ cards: get().cards.concat({ id, l }) }); return id; }
+  const cardOf = id => get().cards.find(c => c.id === id) || null;
+  const payCard = () => cardOf((get().checkout || {}).card) || get().cards[0] || null;      // 今の注文で使うカード
+  const cardInUse = id => { const s = get(); return Object.keys(s.subCard).some(p => s.subCard[p] === id && (s.sub[p] === 'active' || allOrders().some(o => o.times && o.items.includes(p)))); };
+
   function placeOrder() {
     const c = get().checkout;
     const n = 123 + get().orders.length;
@@ -82,8 +93,9 @@ window.Store = (function () {
     };
     const n1 = DATA.product(c.items[0]).times; if (n1) o.times = n1;   // 分割払い
     const sub = Object.assign({}, get().sub);
-    c.items.forEach(id => { if (DATA.product(id).billing === 'month') sub[id] = 'active'; });
-    set({ orders: [o].concat(get().orders), sub, checkout: null, cart: get().cart.filter(id => !c.items.includes(id)) });
+    const subCard = Object.assign({}, get().subCard), pc = payCard();
+    c.items.forEach(id => { const p = DATA.product(id); if (p.billing === 'month') sub[id] = 'active'; if (pc && (p.billing === 'month' || p.times)) subCard[id] = pc.id; });
+    set({ orders: [o].concat(get().orders), sub, subCard, checkout: null, cart: get().cart.filter(id => !c.items.includes(id)) });
     return o;
   }
 
@@ -99,6 +111,7 @@ window.Store = (function () {
     if (seed === 'zero') set({ orders: [], cart: [], checkout: null });
     if (seed === 'cart') set({ cart: ['p01', 'p02'], checkout: null });
     if (seed === 'checkout') set({ cart: ['p01', 'p02'], checkout: { src: 'cart', items: ['p01', 'p02'], method: 'card', agree: false } });
+    if (seed === 'noitem') set({ cart: [], checkout: { src: 'cart', items: [], method: 'card', agree: true } });
     if (seed === 'sub') set({ checkout: { src: 'sub', items: ['p07'], method: 'card', agree: false } });
     if (seed === 'split') set({ checkout: { src: 'now', items: ['p32'], method: 'card', agree: false } });
     if (seed === 'paying') { set({ orders: [], checkout: { src: 'now', items: ['p32'], method: 'card', agree: true } }); placeOrder(); }
@@ -108,5 +121,5 @@ window.Store = (function () {
     }
     if (seed === 'active' || seed === 'stopping') set({ sub: { p07: seed, p21: 'ended' } });
   }
-  return { get, set, reset, allOrders, findOrder, library, placeOrder, prepare, become, isSeller, sel, isAff, af, bm, saleState };
+  return { get, set, reset, allOrders, findOrder, library, placeOrder, nextCard, addCard, cardOf, payCard, cardInUse, prepare, become, isSeller, sel, isAff, af, bm, saleState };
 })();

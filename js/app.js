@@ -136,13 +136,12 @@
       if (Store.get().fail === 'login') { $('#alert').innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', 'メールアドレスかパスワードが違います', '5回続けて間違えると、30分ログインできなくなります')}</div>`; setErr(f.lpass, 'もう一度入力してください'); f.lpass.value = ''; focusAlert(); return; }
       Store.become(Store.get().registered ? 'new' : 'member'); go(safe(f.dataset.next) || url(Store.get().checkout ? 'payment' : 'mypage')); }); },
     register: (f, b) => { if (valid(f)) run(b, () => { Store.set({ pending: true }); go(url('mail-sent')); }); },
-    'to-confirm': (f, b) => { if (valid(f)) run(b, () => go(url('confirm'))); },
+    'to-confirm': (f, b) => { if (valid(f)) run(b, () => go(Store.get().checkout.method === 'card' && !Store.payCard() ? url('card-entry', { next: 'confirm.html' }) : url('confirm'))); },
     place: (f, b) => { if (valid(f)) run(b, () => {
       if (Store.get().fail === 'card' && Store.get().checkout.method === 'card') { Store.set({ fail: '' }); go(url('payment', { state: 'carderror' })); return; }
       const o = Store.placeOrder(); location.replace(url('complete', { order: o.id })); }); },   // 「戻る」で確認画面へ戻さない
     'to-done': (f, b) => { if (valid(f)) run(b, () => { const p = q(); p.set('done', '1'); p.delete('moved'); location.replace(name + '.html?' + p); }); },
     save: (f, b) => { if (valid(f)) run(b, () => { if (f.dataset.clear) f.reset(); toast(f.dataset.msg); }); },
-    card: (f, b) => run(b, () => go(url('subscriptions'))),
     receipt: f => { Store.set({ receipt: Object.assign({}, Store.get().receipt, { [f.dataset.id]: { name: f.to.value.trim().slice(0, 40) || '上様', memo: f.memo.value.trim().slice(0, 40) } }) }); rerender('h1'); },
     disclosure: (f, b) => { if (valid(f)) run(b, () => location.replace(url('disclosure-done', { id: f.dataset.id }))); },
     withdraw: (f, b) => { if (valid(f)) run(b, () => { Store.reset(); location.replace(url('withdraw-done')); }); },

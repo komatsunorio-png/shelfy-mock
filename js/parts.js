@@ -72,11 +72,11 @@ window.UI = (function () {
     }
     if (v === 'pick') return `<li class="c-pick"><span class="c-pick__pic">${cover(p)}</span>
         <span class="c-pick__t">${link(p.name + ' ↗', url('product', { id }), { blank: true })}<small>${esc(s.name)}</small></span>
-        ${price(p, 's')}${o.add ? btn({ label: o.inCart ? '追加済み' : 'カートに追加', action: 'pick-add', data: { id }, variant: 'sub', size: 's', disabled: o.inCart }) : ''}</li>`;
+        ${price(p, 's')}${o.add ? btn({ label: o.inCart ? '追加済み' : o.add === 'order' ? '注文に追加' : 'カートに追加', action: o.add === 'order' ? 'order-add' : 'pick-add', data: { id }, variant: 'sub', size: 's', disabled: o.inCart }) : ''}</li>`;
     return `<li class="c-line"><span class="c-line__pic">${cover(p)}</span>
         <span class="c-line__t"><small>${DATA.formats[p.format]}</small>${link(p.name + (o.blank === false ? '' : ' ↗'), url('product', { id }), { blank: o.blank !== false, cls: 'c-line__name' })}
         <small>${link(s.name, url('seller', { id: p.seller }), { blank: true })}</small>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>
-        ${price(p, 's')}${o.remove ? act('削除', 'cart-remove', { id }, 'c-line__del') : ''}</li>`;
+        ${price(p, 's')}${o.remove ? act('削除', o.remove === 'order' ? 'order-remove' : 'cart-remove', { id }, 'c-line__del') : ''}</li>`;
   }
 
   /* --- 見出し（左に青い縦線。ランキングは橙）--- */
@@ -118,6 +118,17 @@ window.UI = (function () {
 
   /* --- 確認の窓（Esc・フォーカスの移動と復帰はブラウザ標準の dialog に任せる）--- */
   const dialog = (id, t, body, foot, variant) => `<dialog class="c-dialog${variant ? ' c-dialog--' + variant : ''}" id="${id}" aria-labelledby="${id}-t"><div class="c-dialog__in"><div class="c-dialog__top"><h2 id="${id}-t">${esc(t)}</h2><button type="button" class="c-x" data-action="close" aria-label="閉じる">✕</button></div>${body}${foot ? `<div class="c-btns">${foot}</div>` : ''}</div></dialog>`;
+
+  /* --- カード ---
+     公開しているモックなので、本物の番号を打てないように見本を入れて固定する */
+  const cardForm = () => `<div class="c-outside c-cardform"><p><b>決済会社の入力欄（仮）</b></p><p>入力した内容は決済会社に直接送られ、Shelfyには保存されません。モックでは見本が入っていて、書き換えられません。</p>
+      ${field({ name: 'c1', label: 'カード番号', required: 1, value: Store.nextCard(), readonly: 1 })}<div class="s-two">${field({ name: 'c2', label: '有効期限', required: 1, value: 'MM / YY', readonly: 1 })}${field({ name: 'c3', label: 'セキュリティコード', required: 1, value: '***', readonly: 1 })}</div>${field({ name: 'c4', label: 'カードの名義', required: 1, value: 'TARO YAMADA', readonly: 1 })}</div>`;
+  // 支払い方法の選択（登録済みのカード＋新しいカード＋ほかの方法）。新しいカードを選ぶと、その場に入力欄が出る
+  function payPick(cur, other) {
+    const l = Store.get().cards, on = cur || (l[0] ? l[0].id : 'new'), add = Store.nextCard();
+    const li = (v, t, s) => `<label><input type="radio" name="payway" value="${v}"${v === on ? ' checked' : ''} data-change="payway"><span><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span></label>`;
+    return `<fieldset class="c-radios c-ways"><legend>お支払い方法を選ぶ</legend>${l.map(c => li(c.id, c.l, 'クレジットカード（登録済み）')).join('')}${add ? li('new', '新しいカードを登録して使う', '') : ''}${other ? li('b', '支払い方法B（例：コンビニ・銀行振込など）', '入金が確認できてから受け取れます') : ''}</fieldset>${add ? `<div data-newcard${on === 'new' ? '' : ' hidden'}>${cardForm()}</div>` : '<p class="u-note">登録できるカードは5枚までです</p>'}`;
+  }
 
   /* --- 購入の段階 --- */
   const stepper = (list, now) => `<ol class="c-steps" aria-label="購入の手順">${list.map((t, i) => `<li class="${i < now ? 'is-done' : i === now ? 'is-now' : ''}"${i === now ? ' aria-current="step"' : ''}><i>${i < now ? '✓' : i + 1}</i><span>${t}</span></li>`).join('')}</ol>`;
@@ -197,5 +208,5 @@ window.UI = (function () {
   const MY = [['購入した商品', 'mypage'], ['購入履歴・領収書', 'orders'], ['継続課金（月額）', 'subscriptions'], ['お気に入り', 'favorites'], ['特典・お知らせ', 'benefits'], ['メッセージ', 'messages'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
   const mypage = (cur, body) => { const n = BUY.unread().length; return `<div class="l-wrap l-my"><aside class="c-my"><p class="c-my__me"><b>山田 太郎 さん</b><small>会員番号 1234567</small></p><nav aria-label="マイページ"><ul>${MY.map(([t, p]) => `<li><a href="${url(p)}"${p === cur ? ' aria-current="page"' : ''}>${t}${p === 'messages' && n ? `<b>${n}<span class="u-sr">件</span></b>` : ''}</a></li>`).join('')}</ul></nav><button type="button" class="c-link" data-action="logout">ログアウト</button></aside><div class="l-my__main">${body}</div></div>`; };
 
-  return { byNow, BYP, esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, stepper, STEPS, header, footer, mypage, work, affUrl };
+  return { byNow, BYP, esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, cardForm, payPick, stepper, STEPS, header, footer, mypage, work, affUrl };
 })();

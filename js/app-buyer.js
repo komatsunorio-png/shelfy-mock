@@ -5,6 +5,21 @@
   const file = () => ($('#f-att') || { dataset: {} }).dataset.on ? '添付ファイル.pdf' : '', NOW = '12/17 18:00';
   const own = (k, id, v) => bm({ [k]: Object.assign({}, bm()[k], { [id]: v }) });
 
+  /* 注文の確認画面での変更 */
+  const { CHG } = HANDLERS, order = p => Store.set({ checkout: Object.assign({}, Store.get().checkout, p) });
+  ACT['order-remove'] = el => { const id = el.dataset.id, s = Store.get(); Store.set({ cart: s.cart.filter(x => x !== id) }); order({ items: s.checkout.items.filter(x => x !== id) }); rerender(); toast(`「${DATA.product(id).name}」を注文から削除しました`); $('#main').focus({ preventScroll: true }); };
+  // 月額や分割の商品を削除して空になったあとは、ふつうの注文として足す
+  ACT['order-add'] = el => run(el, () => { const c = Store.get().checkout, id = el.dataset.id; if (c.items.includes(id)) return; order({ items: c.items.concat(id), src: c.src === 'sub' ? 'now' : c.src }); rerender(); $('#main').focus({ preventScroll: true }); toast(`「${DATA.product(id).name}」を注文に追加しました`); });
+  ACT['switch-user'] = () => { order({ agree: false }); Store.set({ user: null }); flash('ログアウトしました。購入に使うアカウントでログインしてください。選んだ商品は残っています'); go(url('auth')); };
+  /* カード：画面の見本を登録するだけで、入力欄の中身は読まない */
+  const picked = f => { const v = f.payway.value; return v === 'new' ? Store.addCard() : v; };
+  CHG.payway = el => { const n = $('[data-newcard]', el.form); if (n) n.hidden = el.value !== 'new'; };
+  CHG['card-pick'] = el => order({ card: el.value });
+  SUB['pay-change'] = (f, b) => { if (valid(f)) run(b, () => { const nw = f.payway.value === 'new', v = picked(f); order(v === 'b' ? { method: 'b' } : { method: 'card', card: v }); rerender('[data-for=d-pay]'); toast(nw ? '新しいカードを登録して、支払い方法を変えました' : '支払い方法を変えました'); }); };
+  SUB['card-add'] = (f, b) => { if (valid(f)) run(b, () => { const id = Store.addCard(); if (Store.get().checkout) order({ method: 'card', card: id }); flash('カードを登録しました'); location.replace(f.dataset.next); }); };
+  SUB.card = (f, b) => { if (valid(f)) run(b, () => { const id = picked(f); Store.set({ subCard: Object.assign({}, Store.get().subCard, { [f.dataset.for]: id }) }); flash('毎月のお支払いに使うカードを変えました'); go(url('subscriptions')); }); };
+  ACT['card-remove'] = el => { const c = Store.cardOf(el.dataset.id); Store.set({ cards: Store.get().cards.filter(x => x.id !== c.id) }); rerender('h1'); toast(`${c.l} を削除しました`); };
+
   // 販売者への質問。ログインしている人は、マイページの「メッセージ」に残す
   SUB['ask-seller'] = (f, b) => { if (valid(f)) run(b, () => {
     if (Store.get().user) { const p = DATA.product(f.dataset.id), at = Date.now(); bm({ asked: [{ id: 'q' + at, s: p.seller, t: f.type.selectedOptions[0].textContent + 'について', p: p.id, pre: f.type.value === 'before', l: [['you', NOW, f.body.value.trim().slice(0, 2000), file(), at]] }].concat(bm().asked || []) }); }

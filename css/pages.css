@@ -89,3 +89,9 @@ div.p-offer{display:grid;grid-template-columns:320px minmax(0,1fr);gap:var(--s5)
 .p-legal{counter-reset:l}.p-legal li{counter-increment:l;padding:16px 0;border-bottom:var(--rule-hair)}.p-legal h2{font-size:16px}.p-legal h2::before{content:counter(l) ". "}.p-legal p{color:var(--ink-2)}
 .p-notices{border-top:var(--rule-hair)}.p-notices a{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 10px;border-bottom:var(--rule-hair);text-decoration:none}.p-notices .c-status{justify-self:start}.p-notices b{display:block;font-weight:400}.p-notices small{display:block;color:var(--ink-2)}.p-notices em{color:var(--main);font-style:normal;font-size:13px;white-space:nowrap}.p-notices .is-new a{background:var(--tint)}.p-notices .is-new b{font-weight:700}.p-notices a:hover b{color:var(--main);text-decoration:underline}
 @media(max-width:767px){.p-notices a{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}.p-notices a>span:nth-child(2){grid-column:1/-1;grid-row:2}}
+/* カードと決済会社の画面（仮） */
+.p-cards{margin:var(--s3) 0 0 32px;padding-top:var(--s2);border-top:var(--rule-hair)}
+.c-ways label{padding:12px;border:var(--rule);margin-top:-1px}.c-ways label:has(:checked){border-color:var(--main);background:var(--tint);position:relative}.c-ways small{display:block}
+.c-cardform .s-two{margin:0}
+.p-psp{padding-block:var(--s6)}.p-psp__by{padding:var(--s2) var(--s4);background:var(--ink);color:#fff;font-weight:700}
+.p-mycards{margin-block:var(--s3)}.p-mycards li{display:flex;justify-content:space-between;align-items:center;gap:var(--s4);min-height:44px;border-bottom:var(--rule-hair)}

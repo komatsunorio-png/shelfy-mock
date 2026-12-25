@@ -88,11 +88,11 @@
     const d = DATA.detail[p.id] || {}, spec = month ? [['形式', 'PDFレポート（毎月1日）'], ['受け取り方', '申し込み後すぐ最新号を読める'], ['視聴できる期間', '契約中はバックナンバーも'], ['対応する端末', 'パソコン・スマホ'], ['返金', '確認中' + tbd('月額の返金は要確認')], ['領収書', 'マイページで発行']]
       : [['形式', { video: '動画講座 ＋ PDF特典', pdf: 'PDF・電子書籍', audio: '音声', member: '会員用ページ' }[p.format]], ['受け取り方', '購入後すぐマイページで'], [{ video: '視聴', audio: '聴ける', pdf: '読める', member: '利用' }[p.format].replace(/^(視聴|利用)$/, '$1できる') + '期間', p.format === 'member' ? DATA.volume.member : '無期限'], ['対応する端末', 'パソコン・スマホ'], ['返金', p.format === 'video' ? '14日以内・視聴30%未満' : '14日以内・未ダウンロード'], ['領収書', 'マイページで発行']].concat(p.times ? [['お支払い', (x => `${x.n}回払い（初回 ¥${yen(x.first)}、2回目から ¥${yen(x.rest)}）`)(SEL.split({ times: p.times, price: p.price }))]] : []);
     const buy = ended ? btn({ label: stop ? '販売を止めています' : '販売を終了しました', disabled: true, block: true }) : month ? btn({ label: '申し込む', action: 'buy', data: { id: p.id }, variant: 'buy', block: true, testid: 'buy' })
-      : btn({ label: '購入する', action: 'buy', data: { id: p.id }, variant: 'buy', block: true, testid: 'buy' }) + btn({ label: 'カートに入れる', icon: 'shopping-cart', action: 'cart-add', data: { id: p.id }, variant: 'sub', block: true, testid: 'cart-add' });
+      : btn({ label: '購入する', action: 'buy', data: { id: p.id }, variant: 'buy', block: true, testid: 'buy' }) + (p.times ? '' : btn({ label: 'カートに入れる', icon: 'shopping-cart', action: 'cart-add', data: { id: p.id }, variant: 'sub', block: true, testid: 'cart-add' }));
     const vol = { video: '全8回　／　96分　＋　PDF特典', pdf: DATA.volume.pdf, audio: DATA.volume.audio, member: DATA.volume.member, sub: '毎月1日に配信' }[p.format], thing = p.format === 'video' ? '講座' : '商品';
     const chapters = p.format === 'video' ? DATA.course : DATA.book;
     const same = all().filter(x => x.cat === p.cat && x.id !== p.id && x.price).concat(all().filter(x => x.cat !== p.cat && x.price)).slice(0, 3);
-    const chap = (n, t, m, b) => `<details class="p-chap"><summary><span class="p-chap__n">${n}</span><b>${t}</b><small>${m}</small></summary><div>${b}</div></details>`;
+    const chap = (n, t, m, b) => `<details class="p-chap" open><summary><span class="p-chap__n">${n}</span><b>${t}</b><small>${m}</small></summary><div>${b}</div></details>`;
     const rule = (t, b) => `<div class="p-rule"><h3>${t}</h3>${b}</div>`, star = n => `<span class="p-star"><span aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span><span class="u-sr">評価${n}</span></span>`;
     return `<div class="l-wrap">${crumbs([['トップ', 'top.html'], [DATA.cats[p.cat].name, url('list', { cat: p.cat })], [p.sub, url('list', { cat: p.cat, sub: p.sub })], [p.name]])}
       <div class="p-item">
@@ -107,7 +107,7 @@
         <p class="p-buy__pay"><span>お支払い方法</span>クレジットカード${month || p.times ? '' : ' ほか'}${tbd('お支払い方法は決済方式の決定後に反映')}</p>
         ${p.times ? '<p class="p-buy__note">総額を分けて、毎月自動でお支払いします。途中で解約はできません。</p>' : ''}
         ${month ? '<p class="p-buy__note">毎月自動でお支払いが続きます。解約はマイページからでき、次回の更新日で止まります。</p>' : ''}
-        <div class="p-buy__btns">${buy}</div>
+        <div class="p-buy__btns">${buy}</div>${(month || p.times) && !ended ? `<p class="u-note">${month ? '月額' : '分割払い'}の商品はカートに入りません。ほかの商品とは別に、この商品だけで手続きします。</p>` : ''}
         <button type="button" class="c-fav" data-action="fav" data-id="${p.id}" aria-pressed="${fav}" data-testid="fav"><i aria-hidden="true">${fav ? '♥' : '♡'}</i><span>${fav ? 'お気に入りに入っています' : 'お気に入りに入れる'}</span></button>
         <p class="u-note">マイページの「お気に入り」に保存されます。</p>
         <h2>この商品の中身</h2>${dl(spec)}</aside>
@@ -119,9 +119,9 @@
         <section class="p-maker" id="maker">${mark(p.seller, 'xl')}<div><h2>この商品をつくった人</h2><p class="p-maker__n">${s.name}</p><p>${s.maker || s.short + '。'}販売中の商品は${all().filter(x => x.seller === p.seller).length}件。</p><a class="c-more" href="${url('seller', { id: p.seller })}">販売者のページへ　›</a></div></section>
         <section id="reviews">${head('購入した人のレビュー', { after: p.reviews ? `<span class="p-item__rate">★ ${p.rate.toFixed(1)}　（${yen(p.reviews)}件）</span>` : '' })}<div class="p-rules">${p.reviews ? (d.voices || [[5, '2026年12月1日', 'レビュー本文が入ります。'], [4, '2026年11月26日', 'レビュー本文が入ります。']]).map(([n, day, t]) => `<div class="p-rev"><p>${star(n)}<small>購入者</small><small>${day}</small></p><p>${t}</p></div>`).join('') + `</div><p class="p-revmore"><a class="c-more" href="${esc(url('reviews', { id: p.id, from: UI.here() + '#reviews' }))}">レビューをすべて見る　›</a></p>` : '<div class="p-rev"><p>レビューはまだありません。購入した人だけが書けます。</p></div></div>'}</section>
         <section id="before">${head('購入の前に')}<div class="p-rules">${rule('返金・キャンセルについて', `<p>${month ? '月額の商品の返金は確認中です。' : p.format === 'video' ? '購入から14日以内、視聴30%未満の場合に返金を申請できます。' : '購入から14日以内、まだダウンロードしていない場合に返金を申請できます。'}　<a href="${url('refund')}">返金について　›</a></p>`)}${rule('領収書の発行について', '<p>マイページの「購入履歴・領収書」から発行できます。</p>')}${rule('特定商取引法に基づく表記', `<p>販売業者：${esc(s.company || s.name)}　<a href="${url('disclosure', { id: p.id })}">販売者の所在地・電話番号の開示を請求する　›</a></p>`)}</div></section>
-        <div class="p-again"><b>${esc(p.name)}</b><span>${p.billing === 'month' ? '月額' : ''}¥${yen(p.price)}（税込）</span>${btn({ label: '購入欄へ戻る　↑', href: '#buy' })}</div>
+        <div class="p-again"><b>${esc(p.name)}</b><span>${p.billing === 'month' ? '月額' : ''}¥${yen(p.price)}（税込）</span>${ended ? btn({ label: stop ? '販売を止めています' : '販売を終了しました', disabled: true }) : btn({ label: month ? '申し込み手続きへ進む' : '購入手続きへ進む', action: 'buy', data: { id: p.id }, variant: 'buy', testid: 'buy-again' })}</div>
         <section>${head('同じ棚に並んでいる商品')}<div class="l-grid l-grid--3">${same.map(x => product(x.id, { place: 'same' })).join('')}</div></section></div></div>
-      <div class="p-bar"><span>${price(p)}<small>${month ? '税込／月' : '税込'}</small></span>${ended ? btn({ label: stop ? '販売を止めています' : '販売を終了しました', disabled: true }) : month ? btn({ label: '申し込む', action: 'buy', data: { id: p.id }, variant: 'buy' }) : btn({ label: 'カート', action: 'cart-add', data: { id: p.id }, variant: 'sub' }) + btn({ label: '購入する', action: 'buy', data: { id: p.id }, variant: 'buy' })}</div></div>`;
+      <div class="p-bar"><span>${price(p)}<small>${month ? '税込／月' : '税込'}</small></span>${ended ? btn({ label: stop ? '販売を止めています' : '販売を終了しました', disabled: true }) : month ? btn({ label: '申し込む', action: 'buy', data: { id: p.id }, variant: 'buy' }) : (p.times ? '' : btn({ label: 'カート', action: 'cart-add', data: { id: p.id }, variant: 'sub' })) + btn({ label: '購入する', action: 'buy', data: { id: p.id }, variant: 'buy' })}</div></div>`;
   } };
 
   /* B04 販売者のページ */
