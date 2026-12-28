@@ -13,15 +13,17 @@ window.SCREENS = [
   ['カート〜購入完了', [
     ['B07', 'cart', 'カート', '12:612', '20:834', 'B03・ヘッダー', 'B08 B13', [['2点', '?seed=cart'], ['0件', '?seed=zero']], ['OPEN-56']],
     ['B59', 'register', '新規会員登録', '—', '—', 'O06 B11', 'B09', [['通常', '?as=guest&seed=zero'], ['ログイン中', '?as=member']], ['OPEN-04']],
-    ['B08', 'auth', 'ログイン・会員登録', '12:681', '20:886 / 95:1168', 'B03 B07・ヘッダー', 'B09 B13', [['購入の途中', '?as=guest&seed=checkout'], ['購入以外から', '?as=guest&seed=zero']], ['OPEN-04']],
+    ['B08', 'auth', 'ログイン・会員登録', '12:681', '20:886 / 95:1168', 'B03 B07・ヘッダー', 'B09 B13', [['購入の途中', '?as=guest&seed=checkout'], ['月額・分割払いの途中（ゲストで進めない）', '?as=guest&seed=sub'], ['購入以外から', '?as=guest&seed=zero']], ['OPEN-04', 'OPEN-64']],
     ['B09', 'mail-sent', '会員登録① 確認のメールを送りました', '92:1292', '95:1273', 'B08', 'B10', [['購入の途中', '?as=guest&seed=checkout']], []],
     ['B10', 'mail-verified', '会員登録② 確認が済みました', '92:1208', '95:1221', 'メール', 'B13', [['購入の途中', '?as=new&seed=checkout']], []],
     ['B11', 'login', 'ログイン（マイページなどから）', '43:1001', '51:890', 'B16など', '元の画面', [['通常', '?as=guest'], ['入力エラー', '?as=guest&state=error']], ['OPEN-04']],
     ['B12', 'password-reset', 'パスワードの再設定', '43:1166', '51:917', 'B08 B11', 'B11', [['通常', ''], ['送ったあと', '?done=1']], []],
-    ['B13', 'payment', 'お支払い', '12:760 / 92:1110 / 43:1325', '20:933 / 95:1105 / 44:745', 'B07 B08 B10', 'B14 B56 B08', [['買い切り', '?as=member&seed=checkout'], ['カード未登録', '?as=new&seed=checkout'], ['月額', '?as=member&seed=sub'], ['分割払い', '?as=member&seed=split'], ['カードが使えない', '?as=member&seed=checkout&state=carderror'], ['手続き中の商品なし', '?as=member&seed=zero']], ['OPEN-03', 'OPEN-05', 'OPEN-54', 'OPEN-55']],
-    ['B56', 'card-entry', '決済会社の画面（仮・カードの入力）', '—', '—', 'B13 B23', 'B13 B14 B23', [['お支払いの途中', '?as=member&seed=checkout&next=payment.html'], ['はじめてのカード', '?as=new&seed=checkout&next=confirm.html'], ['登録情報から', '?as=member&seed=zero&next=account.html']], ['OPEN-54', 'OPEN-55']],
-    ['B14', 'confirm', 'ご注文内容の確認', '65:791', '65:957', 'B13 B56', 'B15 B13 B08', [['買い切り', '?as=member&seed=checkout'], ['月額', '?as=member&seed=sub'], ['分割払い', '?as=member&seed=split'], ['商品をすべて削除', '?as=member&seed=noitem'], ['カード未登録', '?as=new&seed=checkout']], ['OPEN-03', 'OPEN-05', 'OPEN-06', 'OPEN-54', 'OPEN-57']],
-    ['B15', 'complete', '購入完了', '12:838 / 43:1405', '20:991 / 51:939', 'B14', 'B16 B17 B18', [['支払い済み', '?as=member&seed=done'], ['入金待ち', '?as=member&seed=wait']], []]
+    ['B13', 'payment', 'お支払い', '12:760 / 92:1110 / 43:1325 / 462:1464', '20:933 / 95:1105 / 44:745 / 462:1583', 'B07 B08 B10', 'B14 B56 B08', [['買い切り', '?as=member&seed=checkout'], ['ゲスト', '?as=guest&seed=gcheckout'], ['カード未登録', '?as=new&seed=checkout'], ['月額', '?as=member&seed=sub'], ['分割払い', '?as=member&seed=split'], ['カードが使えない', '?as=member&seed=checkout&state=carderror'], ['手続き中の商品なし', '?as=member&seed=zero']], ['OPEN-03', 'OPEN-05', 'OPEN-54', 'OPEN-55']],
+    ['B56', 'card-entry', '決済会社の画面（仮・カードの入力）', '—', '—', 'B13 B23', 'B13 B14 B23', [['お支払いの途中', '?as=member&seed=checkout&next=payment.html'], ['はじめてのカード', '?as=new&seed=checkout&next=confirm.html'], ['登録情報から', '?as=member&seed=zero&next=account.html'], ['ゲスト', '?as=guest&seed=gcheckout&next=confirm.html']], ['OPEN-54', 'OPEN-55']],
+    ['B14', 'confirm', 'ご注文内容の確認', '65:791 / 462:1679', '65:957 / 462:1826', 'B13 B56', 'B15 B13 B08', [['買い切り', '?as=member&seed=checkout'], ['ゲスト', '?as=guest&seed=gcard'], ['月額', '?as=member&seed=sub'], ['分割払い', '?as=member&seed=split'], ['商品をすべて削除', '?as=member&seed=noitem'], ['カード未登録', '?as=new&seed=checkout']], ['OPEN-03', 'OPEN-05', 'OPEN-06', 'OPEN-54', 'OPEN-57']],
+    ['B15', 'complete', '購入完了', '12:838 / 43:1405 / 462:1918', '20:991 / 51:939 / 462:1992', 'B14', 'B16 B17 B18 B61', [['支払い済み', '?as=member&seed=done'], ['入金待ち', '?as=member&seed=wait'], ['ゲスト', '?as=guest&seed=gdone'], ['ゲスト・入金待ち', '?as=guest&seed=gwait']], ['OPEN-65', 'OPEN-66']],
+    ['B61', 'guest-order', 'ご注文の内容（ゲスト。メールのリンクから開く）', '—', '—', 'メール B15', 'B17 B19 B08 B31 B32 B62', [['支払い済み', '?as=guest&seed=gdone'], ['入金待ち', '?as=guest&seed=gwait'], ['リンクの期限切れ', '?as=guest&seed=gdone&state=expired'], ['注文が見つからない', '?as=guest&seed=zero']], ['OPEN-65', 'OPEN-66', 'OPEN-67']],
+    ['B62', 'guest-link', '受け取りリンクの送り直し（ゲスト）', '—', '—', 'O06 B12 B41 B61', 'B61 B31', [['入力', '?as=guest&seed=zero'], ['受け付けました', '?as=guest&seed=gdone&done=1']], ['OPEN-65']]
   ]],
   ['受け取り・マイページ', [
     ['B57', 'mypage', 'マイページTOP', '—', '—', 'ヘッダー O01 O06', 'B16 B18 B20 B53 B58 B60 B38 B39', [['購入済みあり', '?as=member&seed=done'], ['入金待ちあり', '?as=member&seed=wait'], ['登録したばかり', '?as=new&seed=zero']], ['OPEN-59']],
@@ -91,7 +93,8 @@ window.SCREENS = [
     ['S11', 's-sales', '売上・報酬', '16:895', '22:948', '左のメニュー', 'S13 S19 S20', [['通常', '?as=member&seed=shop'], ['絞り込み中', '?as=member&seed=shop&via=aff'], ['0件', '?as=newseller']], ['OPEN-21', 'OPEN-22', 'OPEN-30']],
     ['S20', 's-payout', 'お支払いの明細', '56:1232', '—', 'S11', 'S11', [['11月締め分', '?as=member&seed=shop&m=2026-11'], ['10月締め分', '?as=member&seed=shop&m=2026-10'], ['0件', '?as=newseller']], ['OPEN-22', 'OPEN-30']],
     ['S12', 's-profile', '販売者情報・特商法の表記', '16:1033', '291:1388', '左のメニュー S01 S07', 'S13', [['登録済み', '?as=member&seed=shop'], ['はじめての登録', '?as=newseller']], ['OPEN-25']],
-    ['S13', 's-identity', '本人確認と振込口座', '40:596', '49:734', '左のメニュー S01 S11', 'S21', [['確認済み', '?as=member&seed=shop'], ['はじめての提出', '?as=newseller']], []],
+    ['S13', 's-identity', '本人確認と振込口座', '40:596', '49:734', '左のメニュー S01 S11', 'S21 S37', [['確認済み', '?as=member&seed=shop'], ['はじめての提出', '?as=newseller'], ['18歳未満', '?as=newseller&seed=minor']], ['OPEN-68']],
+    ['S37', 's-consent', '保護者の同意書（18歳未満の方）', '460:1199 / 460:1395', '460:1564 / 460:1666', 'S13 S01', 'S01 S13', [['提出する', '?as=newseller&seed=minor'], ['確認待ち', '?as=newseller&seed=minorsent'], ['出し直し', '?as=newseller&seed=minorback'], ['確認済み', '?as=newseller&seed=minorok'], ['18歳以上', '?as=newseller']], ['OPEN-68', 'OPEN-69', 'OPEN-70']],
     ['S21', 's-transfer', '名義譲渡の手続き', '104:1281', '104:1617', 'S13', 'S13', [['通常', '?as=member&seed=shop']], []],
     ['S36', 's-mails', 'メールの受け取り設定（販売者）', '—', '—', '左のメニュー', 'B24', [['通常', '?as=member&seed=shop']], ['OPEN-49']]
   ]],
@@ -137,7 +140,8 @@ window.SCREENS = [
     ['A12', 'a-invite', 'アフィリエイターを招待する', '289:1285', '291:1636', 'A01', '—', [['通常', '?as=member&seed=aff'], ['まだ招待していない人', '?as=newaff']], ['OPEN-40']],
     ['A13', 'a-messages', 'メッセージ', '289:1408', '291:1714', 'A01', 'A14 A16 B31', [['受信', '?as=member&seed=aff'], ['送信履歴', '?as=member&kind=sent'], ['0件', '?as=newaff'], ['送信履歴が0件', '?as=newaff&kind=sent']], ['OPEN-63']],
     ['A14', 'a-message', 'メッセージを読む・返事', '289:1551', '291:1794', 'A13', 'A03', [['お知らせ', '?as=member&seed=aff&id=m1'], ['やりとり', '?as=member&seed=aff&id=g5'], ['Shelfyへの問い合わせ', '?as=member&seed=aff&id=h1'], ['ない', '?as=member&id=zz']], ['OPEN-41']],
-    ['A15', 'a-identity', '本人確認の書類を出す', '—', '—', 'A06', 'A06', [['まだ出していない', '?as=newaff'], ['確認済み', '?as=member&seed=aff']], ['OPEN-39']],
+    ['A17', 'a-consent', '保護者の同意書（18歳未満の方。販売者の画面と共通）', '460:1199 / 460:1395', '460:1564 / 460:1666', 'A15 A01 A05 A06', 'A01 A15', [['提出する', '?as=newaff&seed=minor'], ['確認待ち', '?as=newaff&seed=minorsent'], ['出し直し', '?as=newaff&seed=minorback']], ['OPEN-68', 'OPEN-69', 'OPEN-70']],
+    ['A15', 'a-identity', '本人確認の書類を出す', '—', '—', 'A06', 'A06 A17', [['まだ出していない', '?as=newaff'], ['18歳未満', '?as=newaff&seed=minor'], ['確認済み', '?as=member&seed=aff']], ['OPEN-39']],
     ['A16', 'a-message-new', '販売者に送る', '—', '—', 'A13', 'A13', [['通常', '?as=member&seed=aff'], ['紹介中の商品なし', '?as=newaff']], []]
   ]]
 ];
@@ -207,5 +211,12 @@ window.OPENS = {
   'OPEN-60': ['特典の仕様。現行のInfotopは、1つの商品に5個まで登録でき、購入者がそのうち1つを選ぶ。支払い方法の画面にも特典が出る', '1つの商品に1つだけ。特典付きリンクは通常のリンクと分けた。購入する前の画面には、特典をまだ出していない'],
   'OPEN-61': ['「購入した人だけ紹介できる」は残すと決定（12/25）。2ティア報酬と組み合わせて問題がないか、公開までに法務の確認が要る', '販売者が商品ごとに「誰でも」「購入した人だけ」を選べる'],
   'OPEN-62': ['商品検索の項目のうち「自己アフィリエイトのOK／NG」。Shelfyでは自分での購入を報酬にしない予定のため、現行と違う', '項目を出していない。月額課金は別の検索に分けず、商品の形式の「継続課金」で絞り込む'],
-  'OPEN-63': ['メッセージを残す期間。現行のInfotopは、受信も送信も30日で自動的に消える（保護したものは残る）', '期限なしで残す']
+  'OPEN-63': ['メッセージを残す期間。現行のInfotopは、受信も送信も30日で自動的に消える（保護したものは残る）', '期限なしで残す'],
+  'OPEN-64': ['月額・分割払いの商品を、会員登録せずに（ゲストで）買えるようにするか', '買えない。解約や支払いの確認をマイページで行うため、会員登録を案内する'],
+  'OPEN-65': ['ゲストの受け取りリンクの有効期間と、送り直したときに前のリンクを止めるか', '期間は決めていない。送り直すと前のリンクは使えなくなる、と書いた'],
+  'OPEN-66': ['ゲストの注文を会員に引き継ぐ条件（同じメールアドレスだけでよいか）と、引き継いだあとのリンク', '同じメールアドレスで登録すると引き継ぐ。引き継いだあとは、リンクではなくマイページで受け取る'],
+  'OPEN-67': ['ゲストが使えないこと（販売者とのメッセージ・レビュー・受取期限の延長の相談など）の範囲', '問い合わせと返金の相談はフォームから。メッセージ・レビュー・お気に入りは会員だけ'],
+  'OPEN-68': ['年齢を判定する時点（登録のとき・本人確認のとき）と、18歳未満の人に止める範囲。法務に確認が要る。購入者の年齢を確かめるかも未決', '本人確認のときに判定し、確認が終わるまで販売と報酬の受け取りだけを止める。購入者の年齢は確かめない'],
+  'OPEN-69': ['保護者の同意書に必要な項目と書類。法務・審査の担当に確認が要る', 'お名前・続柄・メールアドレス・電話番号と、記入した同意書・保護者の本人確認書類'],
+  'OPEN-70': ['同意書を確認する担当と日数。18歳になったときの扱い', '日数は書かず、結果はメールと画面で知らせる。18歳になったときの動きは作っていない']
 };

@@ -101,3 +101,6 @@ div.p-offer{display:grid;grid-template-columns:320px minmax(0,1fr);gap:var(--s5)
 .p-promos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--s4)}.p-promo{padding:var(--s5);border-radius:var(--r-panel);background:var(--starter)}.p-promo>*+*{margin-top:var(--s2)}.p-promo h3{font-size:var(--fs-l)}.p-promo .c-btns{align-items:center;margin-top:var(--s4)}
 @media(max-width:767px){.p-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.p-tiles li:nth-child(3){border-left:0}.p-tiles li:nth-child(n+3){border-top:var(--rule-hair)}}
 .p-files--main li{align-items:center}.p-files--main .c-btn{flex:none}
+
+.p-guest{display:flex;justify-content:space-between;align-items:center;gap:var(--s4)}.p-guest>*+*{margin-top:0}.p-guest h2+p,.p-guest p+p{margin-top:var(--s2)}.p-guest .c-btn{flex:none}.p-gorder{padding-top:var(--s6)}.p-gorder>*+*{margin-top:var(--s4)}
+@media(max-width:767px){.p-guest{flex-direction:column;align-items:stretch}}

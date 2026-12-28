@@ -33,12 +33,12 @@ window.PAGES = window.PAGES || {};
     const l = A.good(), made = A.made(), fresh3 = A.catalog().filter(o => !A.has(o.id) && A.can(o)).sort((a, b) => b.p.listed.localeCompare(a.p.listed)).slice(0, 3);
     if (A.fresh() && !(A.bank() && made.length)) {
       const steps = [[true, 'アフィリエイターの登録', '利用条件への同意が終わりました'], [made.length > 0, '商品を探してリンクを作る', '誰でも紹介できる商品と、購入した人だけの商品があります', url('a-find'), '商品を探す'], [A.bank(), '振込先を登録する', '報酬を受け取るために必要です', url('a-profile', {}, 'bank'), '登録する']], now = steps.findIndex(x => !x[0]);
-      return `${top('ようこそ、ブログ研究所さん', `紹介をはじめるまでに、あと${steps.filter(x => !x[0]).length}つです`)}<ol class="s-start">${steps.map(([ok, t, b, h, a], n) => `<li class="${ok ? 'is-ok' : ''}"><i aria-hidden="true">${ok ? '✓' : n + 1}</i><div><h2>${t}</h2><p>${b}</p></div>${ok ? status('済み', 'on') : btn({ label: a, href: h, variant: n === now ? 'main' : 'sub' })}</li>`).join('')}</ol>${news}`;
+      return `${top('ようこそ、ブログ研究所さん', `紹介をはじめるまでに、あと${steps.filter(x => !x[0]).length}つです`)}${SUI.minorBar('a')}<ol class="s-start">${steps.map(([ok, t, b, h, a], n) => `<li class="${ok ? 'is-ok' : ''}"><i aria-hidden="true">${ok ? '✓' : n + 1}</i><div><h2>${t}</h2><p>${b}</p></div>${ok ? status('済み', 'on') : btn({ label: a, href: h, variant: n === now ? 'main' : 'sub' })}</li>`).join('')}</ol>${news}`;
     }
     const nx = A.next(), cl = A.days(...SAMPLE).reduce((a, d) => a + A.clicks(d), 0), before = A.days('2026/11/01', '2026/11/17').reduce((a, d) => a + A.clicks(d), 0), gap = before ? Math.round((cl / before - 1) * 100) : 0;
     const todo = A.todo();
     const best = made.map(p => ({ p, l: l.filter(o => o.p === p) })).filter(x => x.l.length).sort((a, b) => b.l.length - a.l.length || A.sum(b.l) - A.sum(a.l)).slice(0, 3);
-    return `${top('こんにちは、ブログ研究所さん', '', btn({ label: '紹介する商品を探す', href: url('a-find') }))}
+    return `${top('こんにちは、ブログ研究所さん', '', btn({ label: '紹介する商品を探す', href: url('a-find') }))}${SUI.minorBar('a')}
       ${box(`やること（${todo.length}件）`, todo.length ? `<ul class="s-todo">${todo.map(([t, b, a, h]) => `<li><a href="${esc(h)}"><span><b>${t}</b><small>${b}</small></span><em>${a} ›</em></a></li>`).join('')}</ul>` : '<p>いま、やることはありません。</p>')}
       ${stats([['今月のクリック', yen(cl) + '回', before ? `先月同日比 ${gap < 0 ? '−' : '+'}${Math.abs(gap)}%` : ''], ['今月の成約', l.length + '件', '成約率 ' + pct(l.length, cl)], ['今月の報酬見込み', y(A.open()), '確定前（返金があれば差し引き）'], ['次回のお支払い', nx ? y(nx.paid) : '¥0', nx ? `${nx.pay}（${nx.t.slice(5)}確定分）` : 'まだありません']])}
       <div class="s-half">${box('成約の多い商品（今月）', best.length ? `<ul class="s-recent a-best">${best.map(x => `<li><a href="${url('a-link', { id: x.p })}">${name(x.p)}</a><small>${x.l.length}件</small><b>${y(A.sum(x.l))}</b></li>`).join('')}</ul>` : '<p>まだ成約はありません。</p>', { side: `<a class="c-more" href="${url('a-results', { view: 'item' })}">すべて見る ›</a>` })}
@@ -120,7 +120,7 @@ window.PAGES = window.PAGES || {};
   page('a-payments', '報酬・お支払い', () => {
     const l = A.pays(), nx = A.next(), bk = A.bank(); tbd('締め日・最低額と、販売者の売上と合わせて払うか'); tbd('源泉徴収は「する」前提。対象になる報酬と税額の出し方');
     return `${top('報酬・お支払い', '確定した報酬を月末で締めて、翌々月25日にお支払いします', l.length ? btn({ label: '支払明細をダウンロード', action: 'download', data: { f: '支払明細_2026.csv' }, variant: 'sub' }) : '')}
-      ${bk || !l.length ? '' : alert('warn', '振込先が未登録のため、確定した報酬をお支払いできません', '12/20までに登録すると、12/25のお支払いに間に合います。', btn({ label: '振込先を登録する', href: url('a-profile', {}, 'bank'), size: 's' }))}
+      ${SUI.minorBar('a')}${bk || !l.length ? '' : alert('warn', '振込先が未登録のため、確定した報酬をお支払いできません', '12/20までに登録すると、12/25のお支払いに間に合います。', btn({ label: '振込先を登録する', href: url('a-profile', {}, 'bank'), size: 's' }))}
       ${stats([['確定済み・未払い', y(A.owed()), nx ? `次回は${nx.pay}` : ''], ['未確定', y(A.open()), '今月の報酬見込み'], ['振込先', bk ? '登録済み' : '未登録', bk ? link('確かめる・変更する', url('a-profile', {}, 'bank')) : '登録しないとお支払いできません']])}
       ${nx ? box(`次回のお支払いの内訳（${nx.t.slice(5)}確定分）`, `<p>${status(nx.pay + ' お支払い予定', 'wait')}</p>${payBill(nx)}`) : ''}
       ${box('未確定の内訳（12月）', bill([[`商品の紹介（${A.good().length}件）`, y(A.sum(A.good()))], [`無料オファーの紹介（${A.offers().reduce((a, o) => a + o.n, 0)}登録）`, y(A.offerPay())], ['2ティア報酬', y(A.tierOpen())], ['合計', y(A.open()), 1]]))}
@@ -143,7 +143,7 @@ window.PAGES = window.PAGES || {};
     // 登録済みの項目は見るだけにして、「編集する」を押したときだけ入力欄を出す
     const sec = (id, t, on, done, show, form) => box(t, on ? form() : show(), { id, side: on ? (done ? status('編集中', 'wait') : status('未登録', 'wait')) : btn({ label: '編集する', href: url('a-profile', { edit: id }, id), variant: 'sub', size: 's', testid: 'edit-' + id }) }), save = (id, t, k) => `<div class="c-btns">${edit === id ? btn({ label: 'やめる', href: url('a-profile', {}, id), variant: 'sub' }) : ''}${btn({ label: t, submit: true, testid: k })}</div>`;
     tbd('成約の速報は1件ごとか、まとめて送るか'); tbd('アフィリエイターだけの人の本人確認をいつ求めるか');
-    return `${top('登録情報・振込先')}${stats([['本人確認', idn ? '確認中' : fr ? '未提出' : '確認済み', fr && !idn ? link('書類を出す', url('a-identity')) : ''], ['振込先', bk ? '登録済み' : '未登録'], ['インボイス登録番号', '未入力', '任意（販売者と共通）']])}
+    return `${top('登録情報・振込先')}${SUI.minorBar('a')}${stats([['本人確認', idn ? '確認中' : fr ? '未提出' : '確認済み', fr && !idn ? link('書類を出す', url('a-identity')) : ''], ['振込先', bk ? '登録済み' : '未登録'], ['インボイス登録番号', '未入力', '任意（販売者と共通）']])}
       ${sec('info', 'アフィリエイターの情報', edit === 'info' || (fr && !Store.af().info), fr && !Store.af().info ? '' : 1, () => dl([['表示名', 'ブログ研究所'], ['個人・法人', A.corp() ? '法人' : '個人・個人事業主'], ['紹介に使うサイト・媒体', fr ? KEPT : 'https://blog.example.com'], ['インボイス登録番号', '未入力']]), () => `<form data-submit="a-info" novalidate><div class="s-two">${field({ name: 'dname', label: '表示名', required: 1, value: 'ブログ研究所', hint: '販売者の画面で、アフィリエイターとして表示されます' })}${field({ name: 'kind', label: '個人・法人', required: 1, type: 'select', value: A.corp() ? 'c' : 'p', options: [['p', '個人・個人事業主'], ['c', '法人']], hint: '個人の方は、報酬から源泉徴収します' })}</div>${field({ name: 'site', label: '紹介に使うサイト・媒体', required: 1, rule: 's-url', value: v('https://blog.example.com'), ph: 'https://', sample: 'https://blog.example.com' })}${field({ name: 'inv', label: 'インボイス登録番号', optional: 1, rule: 's-inv', ph: 'T1234567890123', sample: 'T1234567890123' })}${save('info', '保存する', 'info-do')}</form>`)}
       ${sec('bank', '報酬の振込先', !bk || edit === 'bank', bk, () => dl(fr ? [['振込先', KEPT]] : [['金融機関', '○○銀行'], ['支店', '△△支店'], ['口座の種類', '普通'], ['口座番号', '＊＊＊＊000（下3桁だけ表示）'], ['口座名義', 'サンプル メイギ']]), () => `<form data-submit="a-bank" novalidate>${sb && !bk ? `<p>販売者として登録した振込先（○○銀行 △△支店）を、そのまま使えます　${act('販売者と同じ振込先にする', 'a-bank-same')}</p>` : ''}${bank(bk && !fr)}${save('bank', bk ? '振込先を変更する' : '振込先を登録する', 'bank-do')}</form>`)}
       ${sec('mails', 'メールの受け取り', edit === 'mails', 1, () => dl(MAIL.map(([k, t]) => [t, m[k] ? '受け取る' : '受け取らない'])) + LAST, () => `<form data-submit="a-mails" novalidate>${MAIL.map(([k, t]) => check({ name: k, label: t, checked: m[k] })).join('')}${LAST}${save('mails', '保存する', 'mails-do')}</form>`)}
@@ -218,11 +218,14 @@ window.PAGES = window.PAGES || {};
 
   /* A15 本人確認の書類を出す。販売者で確認が済んでいれば要らない */
   page('a-identity', '本人確認の書類を出す', () => {
-    const back = up('登録情報・振込先', url('a-profile')), sent = A.fresh() ? Store.af().idn || Store.sel().idn : 0; tbd('アフィリエイターだけの人の本人確認をいつ求めるか'); tbd('本人確認の外部サービスは第2フェーズ');
+    const back = up('登録情報・振込先', url('a-profile')), sent = A.fresh() && !q().get('edit') ? Store.af().idn || Store.sel().idn : 0; tbd('アフィリエイターだけの人の本人確認をいつ求めるか'); tbd('本人確認の外部サービスは第2フェーズ');
     if (!A.fresh()) return `${back}${top('本人確認の書類を出す')}${alert('ok', '本人確認は済んでいます', '販売者として確認が済んでいるため、アフィリエイターの書類は要りません。')}<div class="c-btns">${btn({ label: '登録情報・振込先へ', href: url('a-profile') })}</div>`;
-    return `${back}${top('本人確認の書類を出す', '報酬を受け取るために必要です。確認には2〜3営業日かかります')}${sent ? alert('ok', '書類を受け付けました', '確認が終わるとメールでお知らせします。') + `<div class="c-btns">${btn({ label: '登録情報・振込先へ', href: url('a-profile') })}</div>` : `<form data-submit="a-identity" novalidate>${box('本人確認の書類', papers())}${btn({ label: '書類を出す', submit: true, testid: 'id-send' })}</form>`}
+    return `${back}${top('本人確認の書類を出す', '報酬を受け取るために必要です。確認には2〜3営業日かかります')}${sent ? alert('ok', '書類を受け付けました', '確認が終わるとメールでお知らせします。') + SUI.minorBar('a') + `<div class="c-btns">${SUI.minor() && SUI.minor() !== 'ok' ? btn({ label: '生年月日を直す', href: url('a-identity', { edit: 1 }), variant: 'sub' }) : ''}${btn({ label: '登録情報・振込先へ', href: url('a-profile') })}</div>` : `<form data-submit="a-identity" novalidate>${box('本人確認の書類', SUI.birth() + papers())}${btn({ label: '書類を出す', submit: true, testid: 'id-send' })}</form>`}
       ${note('本人確認について', ['販売者としても使うときは、同じ書類で確認します。もう一度出す必要はありません', '振込先の口座は、本人確認と同じ名義にしてください'])}`;
-  }, { check: () => (document.getElementById('f-front') ? [['f-front', picked('front') ? '' : '書類の表面を選んでください']] : []) });
+  }, { check: () => (document.getElementById('f-front') ? SUI.birthNg().concat([['f-front', picked('front') ? '' : '書類の表面を選んでください']]) : []) });
+
+  /* A17 保護者の同意書（18歳未満の方）。販売者の画面と共通 */
+  page('a-consent', '保護者の同意書', () => SUI.consent('a'), { check: SUI.consentNg });
 
   /* A16 販売者に送る */
   page('a-message-new', '販売者に送る', () => {

@@ -21,7 +21,7 @@
   SUB['a-info'] = (f, b) => { if (valid(f)) run(b, () => { af({ kind: f.kind.value, info: 1 }); flash('アフィリエイターの情報を保存しました'); go(url('a-profile')); }); };
   SUB['a-bank'] = (f, b) => { if (valid(f)) run(b, () => { const first = !af().bank; af({ bank: 1 }); if (first) { flash('振込先を登録しました'); go(url(AFL.fresh() ? 'a-home' : 'a-payments')); } else { flash('振込先を変更しました'); go(url('a-profile', {}, 'bank')); } }); };
   ACT['a-bank-same'] = b => run(b, () => { af({ bank: 1 }); redo('販売者と同じ振込先を登録しました'); });
-  SUB['a-identity'] = (f, b) => { if (valid(f)) run(b, () => { af({ idn: 1 }); rerender('h1'); scrollTo(0, 0); toast('書類を受け付けました'); }); };
+  SUB['a-identity'] = (f, b) => { if (valid(f)) run(b, () => { const m = f.birth && SUI.isMinor(f.birth.value); if (f.birth) Store.bm({ minor: m ? 'need' : '' }); af({ idn: 1 }); if (m) { flash('書類を受け付けました。続けて、保護者の同意書を出してください'); go(url('a-consent')); return; } rerender('h1'); scrollTo(0, 0); toast('書類を受け付けました'); }); };
   SUB['a-ask'] = (f, b) => { if (valid(f)) run(b, () => { const p = DATA.product(f.item.value), at = Date.now(); af({ asked: [{ id: 'k' + at, s: p.seller, t: f.subj.value.trim().slice(0, 60), p: p.id, l: [['you', '12/17 18:00', f.body.value.trim().slice(0, 2000), $('#f-att').dataset.on ? '添付ファイル.pdf' : '', at]] }].concat(af().asked || []) }); flash('販売者にメッセージを送りました'); go(url('a-messages', { kind: 'sent' })); }); };
   // 日付の欄は、どこを押してもカレンダーが開く
   document.addEventListener('click', e => { if (e.target.matches && e.target.matches('input[type=date]') && e.target.showPicker) try { e.target.showPicker(); } catch (x) {} });

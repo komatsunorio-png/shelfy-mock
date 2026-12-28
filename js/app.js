@@ -16,7 +16,7 @@
   if (page.guard === 'seller' && Store.get().user && !Store.isSeller()) { location.replace(url('start-seller')); return; }
   if (page.guard === 'aff' && Store.get().user && !Store.isAff()) { location.replace(url('start-affiliate')); return; }
   if (page.guard === 'seller' || page.guard === 'aff') page.guard = 'login';
-  if (page.guard && !Store.get().user && !(page.guard === 'auth' && !Store.get().checkout)) {
+  if (page.guard && !Store.get().user && !(page.pass && page.pass()) && !(page.guard === 'auth' && !Store.get().checkout)) {
     location.replace(url(page.guard, { next: here() })); return;
   }
 
@@ -75,7 +75,7 @@
   const go = h => { location.href = h; };
 
   // 入力の確認。エラーの項目へ案内し、ほかの入力は残す
-  const RULE = { mail: [/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'メールアドレスの形で入力してください（例：example@mail.com）'], pass: [/^.{8,}$/, '8文字以上で入力してください'] };
+  const RULE = { mail: [/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'メールアドレスの形で入力してください（例：example@mail.com）'], pass: [/^.{8,}$/, '8文字以上で入力してください'], order: [/^SH-\d{8}-\d{6}$/i, '注文番号の形で入力してください（例：SH-20261217-000123）'] };
   function setErr(el, m) { const e = document.getElementById(el.id + '-e'); if (e) e.textContent = m; el.toggleAttribute('aria-invalid', !!m); if (m) el.setAttribute('aria-invalid', 'true'); }
   function test(el) {
     const v = el.type === 'checkbox' ? el.checked : el.value.trim(), r = RULE[el.dataset.rule];
@@ -133,7 +133,7 @@
     filter: el => { const c = listCond(), k = el.dataset.k; if (k === 'rate') c.rate = el.checked ? el.value : ''; else c[k] = el.checked ? c[k].concat(el.value) : c[k].filter(x => x !== el.value); go(listUrl(c, {}, 'pc-' + k + '-' + el.value)); },
     'filter-count': el => { if (el && el.dataset.k === 'rate' && el.checked) $$('#d-filter [data-k=rate]').forEach(i => { if (i !== el) i.checked = false; }); $('[data-testid=filter-apply] span').textContent = `${countList(spCond())}件を表示する`; },
     sort: el => go(listUrl(listCond(), { sort: el.value })),
-    method: el => { Store.set({ checkout: Object.assign({}, Store.get().checkout, { method: el.value }) }); rerender(`[name=method][value=${el.value}]`); },
+    method: el => { const kept = $$('[name=gname],[name=gmail],[name=gmail2]').map(e => [e.name, e.value]); Store.set({ checkout: Object.assign({}, Store.get().checkout, { method: el.value }) }); rerender(`[name=method][value=${el.value}]`); kept.forEach(([n, v]) => { $(`[name=${n}]`).value = v; }); },   // ゲストの入力は、描き直しても残す
     agree: el => Store.set({ checkout: Object.assign({}, Store.get().checkout, { agree: el.checked }) }),
     'contact-type': el => { if (el.value === 'pay') go(url('contact', { type: 'pay', moved: '1' })); }
   };
@@ -144,10 +144,10 @@
       if (Store.get().fail === 'login') { alertBox(f).innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', 'メールアドレスかパスワードが違います', '5回続けて間違えると、30分ログインできなくなります')}</div>`; setErr(f.lpass, 'もう一度入力してください'); f.lpass.value = ''; focusAlert(); return; }
       Store.become(Store.get().registered ? 'new' : 'member'); go(safe(f.dataset.next) || url(Store.get().checkout ? 'payment' : 'mypage')); }); },
     register: (f, b) => { if (valid(f)) run(b, () => { Store.set({ pending: true }); go(url('mail-sent')); }); },
-    'to-confirm': (f, b) => { if (valid(f)) run(b, () => go(Store.get().checkout.method === 'card' && !Store.payCard() ? url('card-entry', { next: 'confirm.html' }) : url('confirm'))); },
+    'to-confirm': (f, b) => { if (valid(f)) run(b, () => { if (Store.isGuest()) Store.set({ checkout: Object.assign({}, Store.get().checkout, { ginfo: true }) }); go(Store.get().checkout.method === 'card' && !Store.payCard() ? url('card-entry', { next: 'confirm.html' }) : url('confirm')); }); },
     place: (f, b) => { if (valid(f)) run(b, () => {
       if (Store.get().fail === 'card' && Store.get().checkout.method === 'card') { Store.set({ fail: '' }); go(url('payment', { state: 'carderror' })); return; }
-      const o = Store.placeOrder(); location.replace(url('complete', { order: o.id })); }); },   // 「戻る」で確認画面へ戻さない
+      const o = Store.placeOrder(); location.replace(url('complete', o.key ? { key: o.key } : { order: o.id })); }); },   // 「戻る」で確認画面へ戻さない
     'to-done': (f, b) => { if (valid(f)) run(b, () => { const p = q(); p.set('done', '1'); p.delete('moved'); location.replace(name + '.html?' + p); }); },
     save: (f, b) => { if (valid(f)) run(b, () => { if (f.dataset.clear) f.reset(); toast(f.dataset.msg); }); },
     receipt: f => { Store.set({ receipt: Object.assign({}, Store.get().receipt, { [f.dataset.id]: { name: f.to.value.trim().slice(0, 40) || '上様', memo: f.memo.value.trim().slice(0, 40) } }) }); rerender('h1'); },

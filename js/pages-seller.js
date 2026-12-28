@@ -12,8 +12,8 @@ window.PAGES = window.PAGES || {};
   /* S01 ホーム */
   page('s-home', 'ホーム', () => {
     if (S.fresh()) {
-      const steps = [[S.lawDone(), '販売者情報・特商法の表記', '購入者に表示する連絡先など', 's-profile', '登録する'], [S.idDone(), '本人確認と振込口座', '売上を受け取るために必要です', 's-identity', '本人確認をする'], [S.items().some(i => i.status !== 'draft'), '商品を登録して審査に出す', '審査は通常3営業日以内です', S.items().length ? 's-products' : 's-edit-basic', S.items().length ? '続きを書く' : '商品を登録する']], left = steps.filter(x => !x[0]).length, now = steps.findIndex(x => !x[0]);
-      return `${top('ようこそ、山田コンテンツさん', left ? `商品を売り出すまでに、あと${left}つです` : '準備が終わりました。審査の結果をお待ちください')}<ol class="s-start">${steps.map(([ok, t, b, h, l], n) => `<li class="${ok ? 'is-ok' : ''}"><i aria-hidden="true">${ok ? '✓' : n + 1}</i><div><h2>${t}</h2><p>${b}</p></div>${ok ? status('済み', 'on') : btn({ label: l, href: url(h), variant: n === now ? 'main' : 'sub' })}</li>`).join('')}</ol>${left ? '' : btn({ label: '審査の状況を見る', href: url('s-review') })}`;
+      const steps = [[S.lawDone(), '販売者情報・特商法の表記', '購入者に表示する連絡先など', 's-profile', '登録する'], [S.idDone(), '本人確認と振込口座', '売上を受け取るために必要です', 's-identity', '本人確認をする']].concat(SUI.minor() ? [[/sent|ok/.test(SUI.minor()), '保護者の同意書', '18歳未満の方は、同意書の確認が終わると販売を始められます', 's-consent', '同意書を出す']] : [], [[S.items().some(i => i.status !== 'draft'), '商品を登録して審査に出す', '審査は通常3営業日以内です', S.items().length ? 's-products' : 's-edit-basic', S.items().length ? '続きを書く' : '商品を登録する']]), left = steps.filter(x => !x[0]).length, now = steps.findIndex(x => !x[0]);
+      return `${top('ようこそ、山田コンテンツさん', left ? `商品を売り出すまでに、あと${left}つです` : '準備が終わりました。審査の結果をお待ちください')}${/sent|back/.test(SUI.minor()) ? SUI.minorBar('s') : ''}<ol class="s-start">${steps.map(([ok, t, b, h, l], n) => `<li class="${ok ? 'is-ok' : ''}"><i aria-hidden="true">${ok ? '✓' : n + 1}</i><div><h2>${t}</h2><p>${b}</p></div>${ok ? status('済み', 'on') : btn({ label: l, href: url(h), variant: n === now ? 'main' : 'sub' })}</li>`).join('')}</ol>${left ? '' : btn({ label: '審査の状況を見る', href: url('s-review') })}`;
     }
     const l = S.orders(), g = good(l), its = S.items(), n = k => its.filter(i => i.status === k).length;
     const todo = S.todo();
@@ -160,12 +160,15 @@ window.PAGES = window.PAGES || {};
     const sent = Store.sel().idn, fr = S.fresh();
     return `${top('本人確認と振込口座', '売上を受け取るために必要です。審査には2〜3営業日かかります')}
       ${stats([['本人確認', sent ? '確認中' : fr ? '未提出' : '確認済み', sent || fr ? '' : '2026/11/02　期限 2027/01/31'], ['振込口座', sent ? '確認中' : fr ? '未登録' : '登録済み'], ['インボイス登録番号', '未入力', link('登録する', url('s-identity', {}, 'inv'))]])}
-      ${sent ? alert('ok', '書類と口座を受け付けました', '確認が終わるとメールでお知らせします。') : ''}
-      <form data-submit="s-identity" novalidate>${box('本人確認の書類', `${papers()}<p>登録の名義を別の人・法人へ変えるときは${link('名義譲渡の手続き', url('s-transfer'))}から</p>${tbd('本人確認の外部サービスは第2フェーズ')}`)}
+      ${sent ? alert('ok', '書類と口座を受け付けました', '確認が終わるとメールでお知らせします。') : ''}${SUI.minorBar('s')}
+      <form data-submit="s-identity" novalidate>${box('本人確認の書類', `${fr ? SUI.birth() : '<p>生年月日：登録済み（変えるときは、書類と一緒に<a class="c-link" href="contact.html">お問い合わせ</a>ください）</p>'}${papers()}<p>登録の名義を別の人・法人へ変えるときは${link('名義譲渡の手続き', url('s-transfer'))}から</p>${tbd('本人確認の外部サービスは第2フェーズ')}`)}
       ${box('振込口座', `${bank(!fr || sent)}<p class="u-note">アフィリエイターの報酬も同じ口座で受け取るときは、アフィリエイターの画面の「登録情報・振込先」で選べます</p>`)}
       ${box('インボイス登録番号', `${field({ name: 'inv', label: '登録番号', optional: 1, rule: 's-inv', ph: 'T1234567890123', sample: 'T1234567890123' })}<p class="u-note">アフィリエイターの登録と共通です。どちらかで入れると、両方に使います</p>${tbd('領収書の発行者名とインボイスの扱い')}`, { id: 'inv' })}
       ${btn({ label: '保存して審査に出す', submit: true, testid: 'id-send' })}</form>`;
-  }, { check: () => [['f-front', picked('front') ? '' : '書類の表面を選んでください']] });
+  }, { check: () => SUI.birthNg().concat([['f-front', picked('front') ? '' : '書類の表面を選んでください']]) });
+
+  /* S37 保護者の同意書（18歳未満の方）*/
+  page('s-consent', '保護者の同意書', () => SUI.consent('s'), { check: SUI.consentNg });
 
   /* S21 名義譲渡の手続き */
   page('s-transfer', '名義譲渡の手続き', () => {

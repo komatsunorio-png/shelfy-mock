@@ -217,10 +217,34 @@ window.SUI = (function () {
   // 振込先（販売者とアフィリエイターで同じ入力欄）
   const bank = on => { const b = x => on ? x : '', f = UI.field; return `<div class="s-two">${f({ name: 'bname', label: '金融機関', required: 1, value: b('○○銀行'), ph: '銀行名を検索', sample: '○○銀行' })}${f({ name: 'branch', label: '支店', required: 1, value: b('△△支店'), sample: '△△支店' })}${f({ name: 'btype', label: '口座の種類', required: 1, type: 'select', value: b('1'), options: [['', '選んでください'], ['1', '普通'], ['2', '当座']] })}${f({ name: 'bno', label: '口座番号', required: 1, rule: 's-acct', mode: 'numeric', max: 7, value: b('0000000'), ph: '7桁の数字', sample: '0000000' })}</div>${f({ name: 'kana', label: '口座名義（カナ）', required: 1, value: b('サンプル メイギ'), sample: 'サンプル メイギ', hint: '本人確認または法人の登記と同じ名義の口座にしてください' })}`; };
   // 書類や画像を選ぶ欄（モックでは、選んだことにする）と、本人確認の書類
+  // 生年月日（18歳未満かどうかの判定だけに使い、入力した日付は保存しない）
+  const TODAY = '2026-12-17', birth = () => UI.field({ name: 'birth', label: '生年月日', required: 1, type: 'date', auto: 'bday', sample: '1990-04-10', hint: '書類の生年月日と同じにしてください。18歳未満の方は、このあと保護者の同意書を出していただきます' });
+  const isMinor = v => v > '2008-12-17', birthNg = () => { const e = document.getElementById('f-birth'); return [['f-birth', !e ? '' : !e.value ? '入力してください' : e.value > TODAY || e.value < '1900-01-01' ? '生年月日を確かめてください' : '']]; };
+  // 18歳未満の状態。販売者とアフィリエイターで共通（need=未提出 sent=確認中 back=出し直し ok=確認済み）
+  const minor = () => Store.bm().minor || '', MST = { need: ['未提出', 'wait'], sent: ['確認中', 'wait'], back: ['出し直しが必要', 'wait'], ok: ['確認済み', 'on'] };
+  const minorBar = role => { const m = minor(); return !m || m === 'ok' ? '' : UI.alert(m === 'sent' ? 'info' : 'warn', m === 'sent' ? '保護者の同意書を確認しています' : m === 'back' ? '保護者の同意書の出し直しが必要です' : '18歳未満の方は、保護者の同意書が必要です', '同意書を確認できるまで、商品の販売と報酬の受け取りはできません。', UI.btn({ label: m === 'sent' ? '確認の状況を見る' : '同意書を提出する', href: UI.url(role + '-consent'), size: 's', testid: 'consent-go' })); };
+  // 保護者の同意書（出す・確認待ち・出し直し・確認済み）
+  function consent(role) {
+    const m = minor(), idn = UI.url(role === 'a' ? 'a-identity' : 's-identity'), home = UI.url(role + '-home'), back = up(role === 'a' ? '本人確認の書類を出す' : '本人確認と振込口座', idn), f = UI.field, { tbd, alert, btn, link, act, dl, status } = UI;
+    tbd('年齢を判定する時点（登録時・審査時）と、止める範囲は法務に要確認'); tbd('同意書に必要な項目と書類は、法務・審査部に要確認'); tbd('同意書を確認する担当と日数');
+    if (!m) return `${back}${top('保護者の同意書')}${alert('info', '同意書は必要ありません', '18歳未満の方だけが出す書類です。')}<div class="c-btns">${btn({ label: 'ホームに戻る', href: home })}</div>`;
+    if (m === 'sent' || m === 'ok') return `${back}${top('保護者の同意書')}${m === 'ok' ? alert('ok', '保護者の同意を確認しました', '商品の販売と報酬の受け取りができます。') : alert('ok', '同意書を受け取りました。確認が終わるまでお待ちください', '結果はメールと、この画面でお知らせします。')}
+      ${box('確認の状況', dl([['年齢の確認', '18歳未満'], ['保護者の同意書', status(...MST[m])], ['保護者の本人確認書類', status(...MST[m])], ['商品の販売・報酬の受け取り', m === 'ok' ? '使えます' : '確認後に使えます']]))}
+      ${m === 'ok' ? '' : note('確認を待っている間', [role === 'a' ? '商品を探すことと、紹介リンクを作ることはできます' : '商品の登録と、審査に出すことはできます。販売は、同意書の確認が終わってから始まります', '書類に足りないところがあるときは、メールとこの画面でお知らせします。同じ画面から出し直せます', '保護者の方にも、同意を確かめるメールを送っています'])}<div class="c-btns">${btn({ label: 'ホームに戻る', href: home })}</div>`;
+    return `${back}${top('保護者の同意書を提出する')}
+      ${m === 'back' ? alert('error', '同意書の出し直しをお願いします', '記入した同意書の画像がぼやけていて、保護者のお名前が読み取れませんでした。明るい場所で撮り直して、もう一度出してください。') : alert('warn', '18歳未満の方は、保護者の同意書が必要です', '入力された生年月日から、18歳未満と判定しました。同意書を確認できるまで、商品の販売と報酬の受け取りはできません。')}
+      <form data-submit="consent" data-role="${role}" novalidate>
+      ${box('① 同意書を印刷する', `<p>書式をダウンロードして印刷し、保護者の方が自筆で記入してください。</p>${btn({ label: '書式をダウンロード（PDF）', action: 'download', data: { f: '保護者同意書.pdf' }, variant: 'sub' })}`)}
+      ${box('② 保護者の情報', `<div class="s-two">${f({ name: 'gname', label: '保護者のお名前', required: 1, ph: '山田 花子', sample: '山田 花子' })}${f({ name: 'grel', label: '続柄', required: 1, type: 'select', sample: '1', options: [['', '選んでください'], ['1', '父'], ['2', '母'], ['3', 'そのほかの法定代理人']] })}${f({ name: 'gmail', label: '保護者のメールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com', sample: 'hanako@example.com', hint: '同意を確かめるメールを送ります' })}${f({ name: 'gtel', label: '保護者の電話番号', required: 1, type: 'tel', mode: 'tel', rule: 's-tel0', ph: '090-0000-0000', sample: '090-0000-0000' })}</div>`)}
+      ${box('③ 書類を出す', `<p>スマホで撮った写真でも出せます。画像・PDF（1つ10MBまで）</p><div class="s-slots">${slot('cons', '記入した同意書', '画像・PDFを選ぶ')}${slot('gid', '保護者の本人確認書類', '運転免許証・マイナンバーカード（表面）など')}</div>`)}
+      ${UI.check({ name: 'agree', required: 1, label: '保護者の同意を得たうえで、上の内容を提出します' })}
+      <div class="c-btns">${btn({ label: '生年月日を直す', href: idn, variant: 'sub' })}${btn({ label: '同意書を提出する', submit: true, testid: 'consent-send' })}</div></form>`;
+  }
+  const consentNg = () => document.getElementById('f-cons') ? [['f-cons', picked('cons') ? '' : '記入した同意書を選んでください'], ['f-gid', picked('gid') ? '' : '保護者の本人確認書類を選んでください']] : [];
   const slot = (id, t, small) => `<div class="c-field s-slot"><button type="button" class="s-drop" id="f-${id}" data-label="${t}" data-action="s-pick"><b>${t}</b><small>${small}</small></button><p class="c-field__e" id="f-${id}-e"></p></div>`;
   const picked = id => (document.getElementById('f-' + id) || { dataset: {} }).dataset.on;
   const papers = () => `<p>運転免許証・マイナンバーカード（表面のみ）・パスポートのいずれか。スマホで撮影してアップロードできます。</p><div class="s-slots">${slot('front', '表面', '画像を選ぶ／ドラッグ＆ドロップ')}${slot('back', '裏面', 'マイナンバーカードは不要です')}<div class="s-qr"><span aria-hidden="true">QR</span><small>スマホで撮影する</small></div></div>`;
   const talk = (l, mine, names) => `<ol class="s-talk">${l.map(([w, t, b, f]) => `<li class="s-talk--${w === mine ? 'me' : 'you'}"><p><b>${names[w === mine ? 0 : 1]}</b><small>${t}</small></p><p>${esc(b).replace(/\n/g, '<br>')}</p>${f ? `<p>${UI.act('📎 ' + f, 'download', { f })}</p>` : ''}</li>`).join('')}</ol>`;
   const attach = () => '<div class="c-field"><p class="s-lab">ファイル<span class="c-tag">任意</span></p><button type="button" class="s-drop s-drop--s" id="f-att" data-action="s-pick"><b>ファイルを選ぶ</b><small>画像・PDF（10MBまで）</small></button></div>';
-  return { range, period, perInput, bank, slot, picked, papers, talk, attach, table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, ups };
+  return { birth, birthNg, isMinor, minor, minorBar, MST, consent, consentNg, range, period, perInput, bank, slot, picked, papers, talk, attach, table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, ups };
 })();

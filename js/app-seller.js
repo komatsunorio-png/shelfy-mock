@@ -14,6 +14,7 @@
     's-wd': [whole(v => n(v) >= 1 && n(v) <= S.deposit()), '残高の範囲の金額を、数字で入れてください'], 's-acct': [/^\d{7}$/, '7桁の数字で入れてください（7桁に足りないときは、先頭に0を付けます）'], 's-dep': [whole(between(5000, 500000)), '5,000円〜50万円の範囲で、数字で入れてください'], 's-pay': [whole(between(0, 10000)), '0〜10,000の数字で入れてください'], 's-inv': [/^T\d{13}$/, 'Tと13桁の数字で入力してください'],
     's-url': [/^https?:\/\/\S+\.\S+/, 'https:// から始まるURLを入れてください'], 's-yt': [/^https:\/\/(www\.youtube\.com|youtu\.be)\/\S+/, 'YouTubeのURL（https://www.youtube.com/ など）を入れてください']
   });
+  RULE['s-tel0'] = [/^0\d{1,4}-?\d{1,4}-?\d{3,4}$/, '電話番号の形で入力してください（例：090-0000-0000）'];
   const lost = () => { toast('保存できませんでした。もう一度お試しください'); };
   const redo = (keep, t) => { rerender(keep); if (t) toast(t); };
   const own = (k, id, v) => sel({ [k]: Object.assign({}, sel()[k], { [id]: v }) });
@@ -73,7 +74,8 @@
 
   /* 登録と設定 */
   SUB['s-law'] = (f, b) => { if (valid(f)) run(b, () => { const first = !S.lawDone(); sel(first ? { law: 1 } : { lawChk: 1 }); if (first) { flash('特商法の表記を登録しました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('変更を受け付けました'); } }); };
-  SUB['s-identity'] = (f, b) => { if (valid(f)) run(b, () => { sel({ idn: 1 }); if (S.fresh()) { flash('書類と口座を受け付けました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('書類と口座を受け付けました'); } }); };
+  SUB.consent = (f, b) => { if (valid(f)) run(b, () => { Store.bm({ minor: 'sent' }); rerender('h1'); scrollTo(0, 0); toast('同意書を受け付けました'); }); };
+  SUB['s-identity'] = (f, b) => { if (valid(f)) run(b, () => { const m = f.birth && SUI.isMinor(f.birth.value); if (f.birth) Store.bm({ minor: m ? 'need' : '' }); sel({ idn: 1 }); if (m) { flash('書類と口座を受け付けました。続けて、保護者の同意書を出してください'); go(url('s-consent')); } else if (S.fresh()) { flash('書類と口座を受け付けました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('書類と口座を受け付けました'); } }); };
   SUB['s-transfer'] = (f, b) => { if (valid(f)) run(b, () => { sel({ trans: 1 }); redo('h1'); scrollTo(0, 0); }); };
   ACT['s-disc'] = b => run(b, () => { own('disc', 'd1', b.dataset.how); redo('h1', b.dataset.how === 'self' ? '開示しました' : 'Shelfyに任せました'); });
 

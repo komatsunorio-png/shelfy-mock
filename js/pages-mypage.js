@@ -65,14 +65,16 @@
   } };
 
   /* B17 商品の受け取り */
-  P.receive = { title: '商品の受け取り', guard: 'login', render() {
+  P.receive = { title: '商品の受け取り', guard: 'login', pass: () => { const o = Store.findGuest(q().get('key')); return !!q().get('key') && !!o && o.items.includes(q().get('id')); }, render() {
+    // ゲストは、メールのリンク（key）から開く。マイページの左メニューは出さない
+    const key = Store.get().user ? '' : q().get('key'), gord = key ? Store.findGuest(key) : null, mypage = gord ? (c, b) => `<div class="l-wrap l-wrap--c">${b}</div>` : UI.mypage;
     const id = q().get('id') || 'p01', p = DATA.product(id), st = q().get('state');
-    const o = Store.allOrders().find(x => x.items.includes(id)), refunded = st === 'refunded' || (o && o.status === 'refund'), gone = st === 'expired' || (p && o && o.status === 'paid' && DL.includes(p.format) && late(o));
+    const o = gord || Store.allOrders().find(x => x.items.includes(id)), refunded = st === 'refunded' || (o && o.status === 'refund'), gone = st === 'expired' || (p && o && o.status === 'paid' && DL.includes(p.format) && late(o));
     if (!p || (!o && !st)) return mypage('library', `<h1>商品の受け取り</h1>${empty('この商品は購入していません', '', btn({ label: '購入した商品へ', href: url('library') }) + (p ? btn({ label: '商品ページを見る', href: url('product', { id }), variant: 'sub' }) : ''))}`);
-    const c = crumbs([['マイページ', url('mypage')], ['購入した商品', url('library')], [p.name]]);
+    const c = crumbs(gord ? [['ご注文の内容', url('guest-order', { key })], [p.name]] : [['マイページ', url('mypage')], ['購入した商品', url('library')], [p.name]]);
     if (refunded || gone || (o && o.status === 'wait')) return mypage('library', `${c}<h1>${esc(p.name)}</h1>
       ${refunded ? alert('warn', 'この商品は返金済みのため、見られません', '返金した商品は、ダウンロード・視聴ができなくなります。') : gone ? alert('warn', '受取期限が過ぎました', `ファイルを受け取れるのは、支払いの確認から14日間です${o ? `（${due(o)} まで）` : ''}。販売者は期限を14日ずつ延ばせます。受け取っていないときは、販売者に延長を相談してください。`) + `<p>${tbd('受取期限を過ぎたときの延長の頼み方')}</p>` : alert('info', '入金待ちの商品です', `入金が確認できると受け取れます。お支払い期限：${o.limit}`)}
-      <div class="c-btns">${o && o.status === 'wait' && !refunded ? btn({ label: '支払い方法を見る', href: url('pay-info', { order: o.id }) }) : btn({ label: '購入履歴を見る', href: url('orders') })}${btn({ label: gone && !refunded ? '販売者に延長を相談する' : 'お問い合わせ', href: refunded ? url('contact', { type: 'refund', order: o ? o.id : '' }) : url('contact', { to: 'seller', id, type: gone ? 'limit' : '' }), variant: 'sub' })}</div>`);
+      <div class="c-btns">${o && o.status === 'wait' && !refunded ? btn({ label: '支払い方法を見る', href: gord ? url('guest-order', { key }) : url('pay-info', { order: o.id }) }) : gord ? btn({ label: 'ご注文の内容へ', href: url('guest-order', { key }) }) : btn({ label: '購入履歴を見る', href: url('orders') })}${btn({ label: gone && !refunded ? '販売者に延長を相談する' : 'お問い合わせ', href: refunded ? url('contact', { type: 'refund', order: o ? o.id : '' }) : url('contact', { to: 'seller', id, type: gone ? 'limit' : '' }), variant: 'sub' })}</div>`);
     const g0 = (Store.get().af.gift || {})[id], gl = (Store.get().af.glink || {})[id], agift = (gl === undefined ? DATA.affGift[id] : gl) ? (g0 === undefined ? DATA.affGift[id] : g0) : null;   // 特典付きリンクを作った商品だけ
     const gifts = agift ? `<section class="c-box"><h2>アフィリエイターからの特典</h2><ul class="p-files"><li><span><b>${esc(agift.t)}</b>（ブログ研究所からの特典）<br><small>${esc(agift.b)}</small>${agift.how === 'text' ? `<br>${esc(agift.x)}` : ''}</span>${agift.how === 'text' ? '' : act('ダウンロード', 'download', { f: agift.t + '.pdf' })}</li></ul><p class="u-note">特典付きリンクから購入したため、付いています。紹介したアフィリエイターが用意したもので、販売者の商品とは別です</p></section>` : '';
     // PDFと毎月のレポートは、画面の中では開かず、ダウンロードで受け取る
@@ -83,8 +85,8 @@
       ${gifts}<section class="c-box c-box--in"><h2>うまく受け取れないとき</h2><p>内容についての質問は販売者へ、ダウンロードの不具合はShelfyのお問い合わせへ。</p><p>${ask(id)}　${link('Shelfyに問い合わせる', url('contact'))}</p></section>`);
     }
     const video = p.format === 'video', cs = video ? DATA.course : DATA.book, flat = cs.flatMap((x, i) => x.l.map((t, j) => ({ k: `${i + 1}-${j + 1}`, t, c: i })));
-    const saved = Store.get().lesson[id] || (video ? '2-3' : '2-1'), asked = q().get('l'), at = Math.max(0, flat.findIndex(x => x.k === (asked || saved))), cur = flat[at], prev = flat[at - 1], next = flat[at + 1], go = x => url('receive', { id, l: x.k }), unit = video ? '本目' : '節';
-    const toc = cs.map((x, i) => `<details class="c-acc p-toc"${i === cur.c ? ' open' : ''}><summary>${x.t}</summary><ol>${x.l.map((t, j) => { const k = `${i + 1}-${j + 1}`, n = flat.findIndex(f => f.k === k); return `<li><a href="${url('receive', { id, l: k })}"${n === at ? ' aria-current="true"' : ''}><i>${n === at ? '▶' : n < at ? '✓' : ''}</i>${j + 1}. ${t}</a></li>`; }).join('')}</ol></details>`).join('');
+    const saved = Store.get().lesson[id] || (video ? '2-3' : '2-1'), asked = q().get('l'), at = Math.max(0, flat.findIndex(x => x.k === (asked || saved))), cur = flat[at], prev = flat[at - 1], next = flat[at + 1], go = x => url('receive', { id, l: x.k, key }), unit = video ? '本目' : '節';
+    const toc = cs.map((x, i) => `<details class="c-acc p-toc"${i === cur.c ? ' open' : ''}><summary>${x.t}</summary><ol>${x.l.map((t, j) => { const k = `${i + 1}-${j + 1}`, n = flat.findIndex(f => f.k === k); return `<li><a href="${url('receive', { id, l: k, key })}"${n === at ? ' aria-current="true"' : ''}><i>${n === at ? '▶' : n < at ? '✓' : ''}</i>${j + 1}. ${t}</a></li>`; }).join('')}</ol></details>`).join('');
     return `<div class="l-wrap">${c}<h1 class="u-sr">${esc(p.name)}</h1><div class="p-recv"><div>
       ${!asked ? `<p class="p-resume"><a href="${go(cur)}" data-testid="resume"><b>▶ 前回の続きから再生</b>第${cur.c + 1}章 ${cur.k.split('-')[1]}. ${cur.t}${video ? '（04:12から）' : ''}</a></p>` : ''}
       <div class="p-player p-player--${p.format}">${cover(p)}<button type="button" data-action="play" data-testid="play" aria-pressed="false">${'▶ 再生する'}</button><p>${video ? '動画プレーヤー' : p.format === 'audio' ? '音声プレーヤー' : '会員用ページ（動画と記録）'}（モックでは再生されません）</p></div>
@@ -104,11 +106,11 @@
   } };
 
   /* B19 領収書（別ウィンドウ）*/
-  P.receipt = { title: '領収書', shell: 'bare', guard: 'login', render() {
-    const o = Store.findOrder(q().get('order')) || (q().get('order') ? null : Store.allOrders().find(x => x.status === 'paid'));
+  P.receipt = { title: '領収書', shell: 'bare', guard: 'login', pass: () => !!q().get('key') && !!Store.findGuest(q().get('key')), render() {
+    const key = Store.get().user ? '' : q().get('key'), o = key ? Store.findGuest(key) : Store.findOrder(q().get('order')) || (q().get('order') ? null : Store.allOrders().find(x => x.status === 'paid'));
     if (!o || o.status !== 'paid') return `<div class="l-wrap l-wrap--s"><h1>領収書</h1>${empty('この注文の領収書は発行できません', '<p>入金待ち・返金済みの注文は発行できません。</p>', btn({ label: '購入履歴へ', href: url('orders') }))}</div>`;
     const r = Store.get().receipt[o.id] || {};
-    return `<div class="l-wrap l-wrap--s"><div class="p-paper__bar">${btn({ label: '印刷・PDFで保存', action: 'print', size: 's' })}${btn({ label: '購入履歴に戻る', href: url('orders'), variant: 'sub', size: 's' })}</div>
+    return `<div class="l-wrap l-wrap--s"><div class="p-paper__bar">${btn({ label: '印刷・PDFで保存', action: 'print', size: 's' })}${btn({ label: key ? 'ご注文の内容に戻る' : '購入履歴に戻る', href: key ? url('guest-order', { key }) : url('orders'), variant: 'sub', size: 's' })}</div>
       <article class="p-paper"><h1>領収書</h1><p class="p-paper__no">No. R-${o.id.slice(3)}　　発行日 2026/12/17</p><p class="p-paper__to"><b>${esc(r.name || '山田 太郎 様')}</b>${act('宛名を変える', 'open', { for: 'd-to' })}</p><p class="p-paper__sum">¥${yen(o.total)}<small>（税込）</small></p><p>但し書き：${esc(r.memo || 'デジタルコンテンツ代')}として</p>
       ${dl([['注文番号', `${o.id}（${o.date} ${o.method}）`]].concat(o.items.map(id => [DATA.product(id).name, '¥' + yen(DATA.product(id).price) ]), [['うち消費税（10%）', '¥' + yen(Math.floor(o.total / 11)) ]]))}<p class="p-paper__by">Shelfy（運営会社名）<br>所在地・登録番号 T0000000000000</p>${tbd('発行者の名義（運営か販売者か）とインボイスの扱いは要確認')}</article>
       ${dialog('d-to', '宛名と但し書きを変える', `<form id="receipt-form" data-submit="receipt" data-id="${o.id}" novalidate>${field({ name: 'to', label: '宛名', optional: 1, value: r.name || '山田 太郎 様', hint: '空欄にすると「上様」になります' })}${field({ name: 'memo', label: '但し書き', optional: 1, value: r.memo || 'デジタルコンテンツ代' })}<div class="c-btns">${btn({ label: 'やめる', action: 'close', variant: 'sub' })}${btn({ label: 'この内容にする', submit: true })}</div></form>`)}</div>`;

@@ -125,14 +125,14 @@ window.UI = (function () {
       ${field({ name: 'c1', label: 'カード番号', required: 1, value: Store.nextCard(), readonly: 1 })}<div class="s-two">${field({ name: 'c2', label: '有効期限', required: 1, value: 'MM / YY', readonly: 1 })}${field({ name: 'c3', label: 'セキュリティコード', required: 1, value: '***', readonly: 1 })}</div>${field({ name: 'c4', label: 'カードの名義', required: 1, value: 'TARO YAMADA', readonly: 1 })}</div>`;
   // 支払い方法の選択（登録済みのカード＋新しいカード＋ほかの方法）。新しいカードを選ぶと、その場に入力欄が出る
   function payPick(cur, other) {
-    const l = Store.get().cards, on = cur || (l[0] ? l[0].id : 'new'), add = Store.nextCard();
+    const g = Store.isGuest(), l = Store.myCards(), on = cur || (l[0] ? l[0].id : 'new'), add = Store.nextCard();
     const li = (v, t, s) => `<label><input type="radio" name="payway" value="${v}"${v === on ? ' checked' : ''} data-change="payway"><span><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span></label>`;
-    return `<fieldset class="c-radios c-ways"><legend>お支払い方法を選ぶ</legend>${l.map(c => li(c.id, c.l, 'クレジットカード（登録済み）')).join('')}${add ? li('new', '新しいカードを登録して使う', '') : ''}${other ? li('b', '支払い方法B（例：コンビニ・銀行振込など）', '入金が確認できてから受け取れます') : ''}</fieldset>${add ? `<div data-newcard${on === 'new' ? '' : ' hidden'}>${cardForm()}</div>` : '<p class="u-note">登録できるカードは5枚までです</p>'}`;
+    return `<fieldset class="c-radios c-ways"><legend>お支払い方法を選ぶ</legend>${l.map(c => li(c.id, c.l, g ? 'クレジットカード（入力済み）' : 'クレジットカード（登録済み）')).join('')}${add ? li('new', g ? (l.length ? '別のカードを使う' : 'クレジットカードを使う') : '新しいカードを登録して使う', '') : ''}${other ? li('b', '支払い方法B（例：コンビニ・銀行振込など）', '入金が確認できてから受け取れます') : ''}</fieldset>${add ? `<div data-newcard${on === 'new' ? '' : ' hidden'}>${cardForm()}</div>` : '<p class="u-note">登録できるカードは5枚までです</p>'}`;
   }
 
   /* --- 購入の段階 --- */
   const stepper = (list, now) => `<ol class="c-steps" aria-label="購入の手順">${list.map((t, i) => `<li class="${i < now ? 'is-done' : i === now ? 'is-now' : ''}"${i === now ? ' aria-current="step"' : ''}><i>${i < now ? '✓' : i + 1}</i><span>${t}</span></li>`).join('')}</ol>`;
-  const STEPS = ['カート', 'ログイン・会員登録', 'お支払い', '購入完了'];
+  const STEPS = ['カート', 'ログイン・会員登録', 'お支払い', '購入完了'], GSTEPS = ['カート', 'ご購入方法', 'お支払い', '購入完了'];
 
   /* --- ヘッダー --- */
   const NAV = [['特集', url('features'), 'features'], ['ランキング', url('list', { kind: 'rank' }), 'rank'], ['新着', url('list', { kind: 'new' }), 'new']]
@@ -165,9 +165,9 @@ window.UI = (function () {
   /* --- 販売者の枠：左の案内は、せまい画面では「≡」から開く --- */
   const SNAV = [['ホーム', 's-home'], ['商品', 's-products'], ['商品を登録する', 's-edit-basic'], ['審査の状況', 's-review'], ['注文・購入者', 's-orders'], ['メッセージ', 's-messages'], ['売上・報酬', 's-sales'], ['アフィリエイター', 's-affiliates'], ['集客・販促'], ['無料オファー', 's-offers'], ['特典とお知らせ', 's-benefits'], ['広告を出す', 's-ads'], ['登録と設定'], ['販売者情報・特商法の表記', 's-profile'], ['本人確認と振込口座', 's-identity'], ['メールの受け取り設定', 's-mails'], ['お問い合わせ', 'contact']];
   // 案内で印を付ける親の画面
-  const SUP = { 's-offer-edit': 's-offers', 's-deposit': 's-offers', 's-ad-apply': 's-ads', 's-material': 's-affiliates', 's-edit-price': 's-edit-basic', 's-edit-deliver': 's-edit-basic', 's-edit-page': 's-edit-basic', 's-edit-check': 's-edit-basic', 's-order': 's-orders', 's-unpaid': 's-orders', 's-payout': 's-sales', 's-fix': 's-review', 's-transfer': 's-identity', 's-affiliate': 's-affiliates', 's-special': 's-affiliates', 's-reward': 's-affiliates', 's-message': 's-messages', 's-message-new': 's-messages' };
+  const SUP = { 's-offer-edit': 's-offers', 's-deposit': 's-offers', 's-ad-apply': 's-ads', 's-material': 's-affiliates', 's-edit-price': 's-edit-basic', 's-edit-deliver': 's-edit-basic', 's-edit-page': 's-edit-basic', 's-edit-check': 's-edit-basic', 's-order': 's-orders', 's-unpaid': 's-orders', 's-payout': 's-sales', 's-fix': 's-review', 's-transfer': 's-identity', 's-consent': 's-identity', 's-affiliate': 's-affiliates', 's-special': 's-affiliates', 's-reward': 's-affiliates', 's-message': 's-messages', 's-message-new': 's-messages' };
   const ANAV = [['ホーム', 'a-home'], ['紹介する商品を探す', 'a-find'], ['紹介中の商品・リンク', 'a-link'], ['成果', 'a-results'], ['報酬・お支払い', 'a-payments'], ['メッセージ', 'a-messages'], ['登録情報・振込先', 'a-profile'], ['そのほかの紹介'], ['無料オファーを紹介する', 'a-offers'], ['アフィリエイターを招待する', 'a-invite'], ['サポート'], ['お問い合わせ', 'contact']];
-  Object.assign(SUP, { 'a-identity': 'a-profile', 'a-message-new': 'a-messages', 'a-gift': 'a-link', 'a-payout': 'a-payments', 'a-transfer': 'a-profile', 'a-message': 'a-messages' });
+  Object.assign(SUP, { 'a-identity': 'a-profile', 'a-consent': 'a-profile', 'a-message-new': 'a-messages', 'a-gift': 'a-link', 'a-payout': 'a-payments', 'a-transfer': 'a-profile', 'a-message': 'a-messages' });
   function sideNav(role) {
     const name = document.body.dataset.page, cur = SUP[name] || name, n = role === 'aff' ? { 'a-messages': AFL.unread().length } : { 's-review': SEL.fixes().length, 's-messages': SEL.unread().length };
     return `<ul>${(role === 'aff' ? ANAV : SNAV).map(([t, p]) => p ? `<li><a href="${p === 'contact' ? ask(role) : url(p)}"${p === cur ? ' aria-current="page"' : ''}>${t}${n[p] ? `<b>${n[p]}<span class="u-sr">件</span></b>` : ''}</a></li>` : `<li class="c-side__h">${t}</li>`).join('')}</ul>`;
@@ -201,7 +201,7 @@ window.UI = (function () {
       ${s.user ? `<ul class="c-menu"><li><button type="button" data-action="logout">ログアウト</button></li></ul>` : ''}`, '', 'left')}${win ? loginWindow() : ''}`;
   }
   const loginWindow = () => dialog('d-login', 'ログイン', `<form data-submit="login" novalidate>${field({ id: 'w-mail', name: 'lmail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com' })}${field({ id: 'w-pass', name: 'lpass', label: 'パスワード', required: 1, type: 'password', rule: 'pass', ph: '8文字以上' })}${btn({ label: 'ログイン', submit: true, block: true, testid: 'window-login' })}<p>${link('パスワードを忘れた方', url('password-reset'))}</p></form>
-      <div class="c-box c-box--in c-newuser"><h3>はじめての方</h3><p>会員登録は無料です。インフォトップのIDではログインできないので、新しく登録してください。</p>${btn({ label: '新規会員登録へ', href: url('register'), variant: 'sub', block: true, testid: 'to-register' })}</div>`);
+      <div class="c-box c-box--in c-newuser"><h3>はじめての方</h3><p>会員登録は無料です。インフォトップのIDではログインできないので、新しく登録してください。</p>${btn({ label: '新規会員登録へ', href: url('register'), variant: 'sub', block: true, testid: 'to-register' })}<p>${link('会員登録せずに購入した方', url('guest-link'))}</p></div>`);
 
   // 入金待ちの注文の支払い方法（購入完了の画面と、マイページから見る画面で同じ内容を出す）
   const payInfo = o => dl([['お支払い方法', '支払い方法B（銀行振込の例）'], ['金額', '¥' + yen(o.total) + '（振込手数料はご負担ください）'], ['振込先', '○○銀行 △△支店 普通 1234567　シェルフィ（カ'], ['振込名義', `注文番号の数字「${o.id.slice(-6)}」をお名前の前に付けてください`], ['期限', `2026/${o.limit}（期限を過ぎると注文を取り消します）`]]) + tbd('振込先・期限は決済方式の決定後に反映');
@@ -221,5 +221,5 @@ window.UI = (function () {
   const MY = [['マイページTOP', 'mypage'], ['購入した商品', 'library'], ['購入履歴・領収書', 'orders'], ['継続課金（月額）', 'subscriptions'], ['お気に入り', 'favorites'], ['特典・お知らせ', 'benefits'], ['メッセージ', 'messages'], ['登録情報・パスワード', 'account'], ['メールの受け取り設定', 'mail-settings'], ['お問い合わせ', 'contact']];
   const mypage = (cur, body) => { const n = BUY.unread().length; return `<div class="l-wrap l-my"><aside class="c-my"><p class="c-my__me"><b>山田 太郎 さん</b><small>会員番号 1234567</small></p><nav aria-label="マイページ"><ul>${MY.map(([t, p]) => `<li><a href="${url(p)}"${p === cur ? ' aria-current="page"' : ''}>${t}${p === 'messages' && n ? `<b>${n}<span class="u-sr">件</span></b>` : ''}</a></li>`).join('')}</ul></nav><button type="button" class="c-link" data-action="logout">ログアウト</button></aside><div class="l-my__main">${body}</div></div>`; };
 
-  return { byNow, BYP, esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, payInfo, cardForm, payPick, stepper, STEPS, header, footer, mypage, work, affUrl };
+  return { byNow, BYP, esc, yen, q, url, safe, here, btn, link, act, price, taxNote, icon, mark, tag, cover, rate, product, productUrl, head, title, crumbs, field, check, alert, tbd, empty, dl, acc, tabs, status, dialog, payInfo, cardForm, payPick, stepper, STEPS, GSTEPS, header, footer, mypage, work, affUrl };
 })();
