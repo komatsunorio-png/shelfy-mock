@@ -85,7 +85,7 @@
   function valid(form) {
     const bad = $$('input,select,textarea', form).filter(el => el.id).filter(el => { const m = test(el); setErr(el, m); return m; });
     // 入力欄ではないもの（画像やファイル）の確認は、画面ごとの check に任せる
-    if (page.check && !form.closest('dialog')) page.check().forEach(([id, m]) => { const el = document.getElementById(id); if (!el) return; setErr(el, m); if (m) bad.push(el); });
+    if (page.check && !form.closest('dialog')) page.check().forEach(([id, m]) => { const el = document.getElementById(id); if (!el) return; setErr(el, m); if (m && !bad.includes(el)) bad.push(el); });
     if (bad.length && form.closest('dialog')) { bad[0].focus(); return false; }
     if (!bad.length) { $('#alert').innerHTML = ''; return true; }
     $('#alert').innerHTML = `<div class="l-wrap l-wrap--c">${alert('error', `入力を確かめてください（${bad.length}か所）`, '', `<ul>${bad.map(el => `<li><a class="c-link" href="#${el.id}" data-action="focus" data-for="${el.id}">${esc((el.dataset.label || (el.closest('.c-field').querySelector('label') || {}).textContent).replace(/必須|任意/g, '').trim().slice(0, 24))}</a></li>`).join('')}</ul>`)}</div>`;
@@ -122,8 +122,8 @@
     follow: el => { if (needUser()) return; const on = toggle('follow', el.dataset.id); rerender('[data-action=follow]'); toast(on ? 'フォローしました' : 'フォローをやめました'); },
     logout: () => { Store.set({ user: null, checkout: null }); go('top.html'); },
     'verify-mail': () => { Store.become('new'); go(url('mail-verified')); },
-    'cancel-open': el => { const d = $('#d-cancel'); d.dataset.id = el.dataset.id; const p = DATA.product(el.dataset.id); $('[data-cancel-name]').textContent = `${p.name}（月額 ¥${UI.yen(p.price)}）`; d.showModal(); },
-    'cancel-do': el => run(el, () => { const id = $('#d-cancel').dataset.id; Store.set({ sub: Object.assign({}, Store.get().sub, { [id]: 'stopping' }) }); location.replace(url('subscriptions', { done: '1' })); }),
+    'cancel-open': el => { const d = $('#d-cancel'); d.dataset.id = el.dataset.id; const p = DATA.product(el.dataset.id); $('[data-cancel-name]').textContent = `${p.name}（月額 ¥${UI.yen(p.price)}）`; const cw = $('[data-cancel-when]'), un = /failed|paused/.test(Store.get().sub[el.dataset.id]); if (cw) cw.textContent = un ? 'すぐに止まります。お支払いができていない12月分は、請求しません。' : '2027/01/01（次回の更新日）で止まります。それまでは今までどおり受け取れます。'; d.showModal(); },
+    'cancel-do': el => run(el, () => { const id = $('#d-cancel').dataset.id; Store.set({ sub: Object.assign({}, Store.get().sub, { [id]: /failed|paused/.test(Store.get().sub[id]) ? 'dropped' : 'stopping' }) }); location.replace(url('subscriptions', { done: '1' })); }),
     'filter-clear': () => { $$('#d-filter input').forEach(i => { i.checked = false; }); CHG['filter-count'](); },
     'filter-apply': () => go(url('list', spCond())),
     back: el => { let ok = false; try { ok = !!document.referrer && new URL(document.referrer).host === location.host && history.length > 1; } catch (e) {} if (ok) history.back(); else go(el.dataset.to); },
@@ -147,6 +147,7 @@
     'to-confirm': (f, b) => { if (valid(f)) run(b, () => { if (Store.isGuest()) Store.set({ checkout: Object.assign({}, Store.get().checkout, { ginfo: true }) }); go(Store.get().checkout.method === 'card' && !Store.payCard() ? url('card-entry', { next: 'confirm.html' }) : url('confirm')); }); },
     place: (f, b) => { if (valid(f)) run(b, () => {
       if (Store.get().fail === 'card' && Store.get().checkout.method === 'card') { Store.set({ fail: '' }); go(url('payment', { state: 'carderror' })); return; }
+      if (Store.get().checkout.items.some(Store.blocked)) { rerender('h1'); scrollTo(0, 0); return; }   // 手続きの間に売り切れた
       const o = Store.placeOrder(); location.replace(url('complete', o.key ? { key: o.key } : { order: o.id })); }); },   // 「戻る」で確認画面へ戻さない
     'to-done': (f, b) => { if (valid(f)) run(b, () => { const p = q(); p.set('done', '1'); p.delete('moved'); location.replace(name + '.html?' + p); }); },
     save: (f, b) => { if (valid(f)) run(b, () => { if (f.dataset.clear) f.reset(); toast(f.dataset.msg); }); },

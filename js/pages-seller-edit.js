@@ -43,7 +43,7 @@ window.PAGES = window.PAGES || {};
     const ed = document.getElementById('f-body'); if (ed) i.body = clean(ed.innerHTML);
   }
   ED.collect = collect;
-  const REDO = ['bill', 'aff', 'deliver', 'who'];
+  const REDO = ['bill', 'aff', 'deliver', 'who', 'lim', 'fin'];
   function input(el) {
     if (el.closest('dialog')) return; collect();
     if (REDO.includes(el.name) && (el.type === 'radio' || el.type === 'checkbox')) { APP.rerender(el.type === 'radio' ? `[name=${el.name}][value=${el.value}]` : `[name=${el.name}]`); return; }
@@ -95,6 +95,11 @@ window.PAGES = window.PAGES || {};
       ${field({ name: 'minm', label: '続けてもらう期間（最低）', optional: 1, type: 'select', value: i.minm, options: opt([2, 3, 6, 12], x => x + 'か月'), hint: '期間中は、購入者の画面で解約を受け付けません' })}${tbd('最低期間の決め方は法務に要確認')}
       ${field({ name: 'endn', label: '終わりの回数', optional: 1, type: 'select', value: i.endn, options: [['', '決めない']].concat([3, 6, 12, 24].map(x => [String(x), x + '回'])), hint: '決めた回数を支払うと、自動で終わります' })}</fieldset>
       <div class="c-alert c-alert--ok"><b>購入者に出る内容</b><p id="said">${h.said}</p><p class="u-note">商品ページとお支払いの確認画面に、同じ文で出ます</p></div>` : ''}
+    <fieldset class="s-sub"><legend>販売する数と期間<span class="c-tag">任意</span></legend>${check({ name: 'lim', label: '販売する数を決める（数量限定）', checked: i.lim })}
+    ${i.lim ? field({ name: 'qty', label: '販売する数', required: 1, rule: 's-qty', value: i.qty, mode: 'numeric', unit: '点', ph: '例：50', hint: '売り切れると、自動で販売が止まります。あとから増やせます。入金待ちの注文も、売れた数に入ります', sample: '50' }) : ''}
+    ${choice('fin', '販売の終わり', [['none', '決めない', 'ずっと販売します'], ['end', '終了日を決める', 'その日の23:59で販売を終えます']].concat(m ? [] : [['raise', '値上げする日を決める', 'その日の0:00から新しい価格になります']]), m && i.fin === 'raise' ? 'none' : i.fin)}
+    ${i.fin === 'end' || (i.fin === 'raise' && !m) ? field({ name: 'finAt', label: i.fin === 'end' ? '販売終了日' : '値上げする日', required: 1, type: 'date', rule: i.fin === 'end' ? 's-until' : 's-from', value: i.finAt, hint: '商品ページにも出ます', sample: '2026-12-31' }) : ''}
+    ${i.fin === 'raise' && !m ? field({ name: 'finP', label: '値上げ後の価格（税込）', required: 1, rule: 's-raise', value: i.finP, mode: 'numeric', unit: '円', ph: '例：19800', sample: '49800' }) : ''}</fieldset>${tbd('数や期間の表示（残りの数・「残りわずか」）が、購入をあおる表現にあたらないかの確認')}
     <fieldset class="s-sub"><legend>アフィリエイターに紹介してもらう</legend>${check({ name: 'aff', label: '紹介を受け付ける', checked: i.aff })}
     ${i.aff ? `${field({ name: 'rate', label: '紹介報酬（販売価格に対する割合）', required: 1, rule: 's-rate', value: i.rate, mode: 'numeric', unit: '%', hint: h['f-rate-h'], sample: '30' })}
       ${field({ name: 'tier', label: '2ティア報酬（販売価格に対する割合）', rule: 's-tier', value: i.tier, mode: 'numeric', unit: '%', hint: h['f-tier-h'], sample: '2' })}
@@ -146,7 +151,7 @@ window.PAGES = window.PAGES || {};
   const confirm = i => {
     const n = i.body.split('<figure data-img').length - 1, v = i.body.split('<figure data-video').length - 1, no = '<span class="s-ng">まだ入力していないところがあります</span>';
     const pr = i.bill === 'split' ? `分割払い　¥${yen(S.num(i.price) || 0)}（${S.split(i).n}回）` : i.bill === 'month' ? `継続課金　${S.priceText(i)}` : `1回払い　${S.priceText(i)}`;
-    const rows = [['basic', '1. 基本情報', [S.nameOf(i), (DATA.cats[i.cat] || {}).name, S.KIND[i.kind][0]].filter(Boolean).map(esc).join('／')], ['price', '2. 価格・売り方', `${pr}／${i.aff ? `紹介報酬 ${esc(i.rate)}%・2ティア ${esc(i.tier || '2')}%` : '紹介は受け付けない'}／返金の条件${i.refund ? 'あり' : 'なし'}`], ['deliver', '3. 受け取り方法', `ファイル${i.files.length}点／${i.deliver === 'dl' ? 'ダウンロードは支払い確認から14日' : '会員用ページ（期限なし）'}`], ['page', '4. 商品ページ', `本文${S.plain({ name: '', catch: '', body: i.body }).trim() ? 'あり' : 'なし'}／画像${n}点・動画${v}点`]];
+    const rows = [['basic', '1. 基本情報', [S.nameOf(i), (DATA.cats[i.cat] || {}).name, S.KIND[i.kind][0]].filter(Boolean).map(esc).join('／')], ['price', '2. 価格・売り方', `${pr}／${i.aff ? `紹介報酬 ${esc(i.rate)}%・2ティア ${esc(i.tier || '2')}%` : '紹介は受け付けない'}${S.limOf(i).map(x => '／' + x).join('')}／返金の条件${i.refund ? 'あり' : 'なし'}`], ['deliver', '3. 受け取り方法', `ファイル${i.files.length}点／${i.deliver === 'dl' ? 'ダウンロードは支払い確認から14日' : '会員用ページ（期限なし）'}`], ['page', '4. 商品ページ', `本文${S.plain({ name: '', catch: '', body: i.body }).trim() ? 'あり' : 'なし'}／画像${n}点・動画${v}点`]];
     return `<p>入力した内容を確かめて、審査に出してください。審査は通常3営業日以内です。</p><ul class="s-conf">${rows.map(([k, t, x]) => `<li><b>${t}</b><span>${x}${S.steps[k](i) ? '' : no}</span><button type="button" class="c-link" data-action="s-step" data-k="${k}">直す<span class="u-sr">（${t}）</span></button></li>`).join('')}<li><b>特商法の表記</b><span>${S.lawDone() ? '登録済み（登録は1回だけ。すべての商品で共通です）' : '<span class="s-ng">まだ登録していません</span>'}</span>${link(S.lawDone() ? '見る' : '登録する', url('s-profile'))}</li><li><b>本人確認</b><span>${S.idDone() ? '提出済み' : '<span class="s-ng">まだ提出していません（公開までに必要です）</span>'}</span>${link(S.idDone() ? '見る' : '提出する', url('s-identity'))}</li>${SUI.minor() ? `<li><b>保護者の同意書</b><span>${SUI.minor() === 'ok' ? '確認済み' : `<span class="s-ng">${SUI.MST[SUI.minor()][0]}（確認が終わるまで販売は始まりません）</span>`}</span>${link('見る', url('s-consent'))}</li>` : ''}</ul>${check({ name: 'agree', required: 1, html: `${'<a class="c-link" href="seller-terms.html" target="_blank" rel="noopener">利用規約と審査の基準</a>'}に同意して、審査に出します` })}`;
   };
   const ready = i => ['basic', 'price', 'deliver', 'page'].every(k => S.steps[k](i)) && S.lawDone();
@@ -166,6 +171,7 @@ window.PAGES = window.PAGES || {};
       return `<div class="l-wrap"><div class="p-item"><div class="p-item__face"><div class="p-item__head"><p class="p-item__kind"><b>${S.typeName(i)}</b>${i.cat ? DATA.cats[i.cat].name : 'ジャンル：設定なし'}</p><h1>${esc(i.name || '商品名：設定なし')}</h1><p class="p-item__lead">${esc(i.catch || 'ひとこと紹介：設定なし')}</p><p class="p-item__meta"><span>山田コンテンツ</span><small>本人確認済み</small></p></div><div class="p-item__pic"><span class="c-cover${i.thumb ? '' : ' c-cover--none'}">${i.thumb ? S.thumb(i) : '<span>サムネイル画像：設定なし</span>'}</span></div></div>
         <aside class="p-buy" aria-label="購入"><p class="p-buy__p"><span class="c-price c-price--l"><b class="c-price__n">${i.price ? S.priceText(i) : '価格：設定なし'}</b></span><small>${i.bill === 'month' ? '税込　／　毎月のお支払い' : i.bill === 'split' ? `税込・総額　／　${S.split(i).n}回払い` : '税込　／　買い切り'}</small></p>
           ${i.bill === 'month' && i.price ? `<p class="p-buy__note">${hints(i).said}</p>` : i.bill === 'split' && i.price ? `<p class="p-buy__note">初回 ¥${yen(S.split(i).first)}、2回目から ¥${yen(S.split(i).rest)}</p>` : ''}
+          ${S.limOf(i).length ? `<p class="p-buy__lim">${S.limOf(i).join('<br>')}</p>` : ''}
           <div class="p-buy__btns">${btn({ label: i.bill === 'month' ? '申し込む' : '購入する', disabled: true, block: true, variant: 'buy' })}${i.bill === 'month' ? '' : btn({ label: 'カートに入れる', disabled: true, block: true, variant: 'sub' })}</div><p class="u-note">プレビューではボタンは押せません</p>
           <h2>この商品の中身</h2>${UI.dl([['形式', S.typeName(i)], ['受け取り方', i.files.length ? i.deliver === 'dl' ? 'ダウンロード' : '会員用ページで見る' : '設定なし'], ['視聴できる期間', i.deliver === 'dl' ? '支払い確認から14日' : '無期限'], ['対応する端末', 'パソコン・スマホ'], ['返金', esc(or(i.refund))], ['領収書', 'マイページで発行']])}</aside>
         <div class="p-item__body">${tbd('G案の「この講座で得られること」「目次」を、販売者がどこで入力するか')}

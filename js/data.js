@@ -99,7 +99,7 @@ window.DATA = (function () {
   // 形式と分量のラベル（商品カード・商品ページ・受け取りで共通）
   const volume = { video: '全8回 96分', pdf: '48ページ', audio: '全30回', member: '90日間', sub: '月1回' };
   // 商品数の表示は、実際に並ぶ商品から数える
-  sellers.s01.short = '文章とマーケティングの講座を' + products.filter(p => p.seller === 's01' && !p.test && p.id !== 'p16').length + '本販売';
+  sellers.s01.short = '文章とマーケティングの講座を' + products.filter(p => p.seller === 's01' && !p.test && p.id !== 'p16' && p.id !== 'p31').length + '本販売';
   const icons = { s01: 'work', s02: 'finance', s03: 'health', s04: 'study', s05: 'all-categories', s06: 'study', s07: 'finance', s08: 'relationships', s09: 'daily-living', s10: 'hobbies', s11: 'work', s12: 'study' };
   Object.keys(sellers).forEach(k => { sellers[k].icon = icons[k]; });
   // 商品ごとの内容（ないものはカテゴリの見本を使う）
@@ -166,6 +166,8 @@ window.DATA = (function () {
 
   // アフィリエイター（ブログ研究所）が、はじめから付けている特典
   const affGift = { p01: { t: '見出しの型 30選', b: 'すぐ使える見出しの例を30個まとめたPDFです。', how: 'file', x: '' } };
-  return { affGift, TODAY, cats, goals, formats, formatLong, prices, sellers, products, volume, detail, points, course, book, orders, news, reviews,
+  // 数量限定と販売期間の見本。lim=数を決める qty=販売する数 sold=売れた数 fin=none/end（終了日）/raise（値上げ）
+  const limits = { p29: { lim: true, qty: '30', sold: 27 }, p30: { lim: true, qty: '20', sold: 20 }, p12: { fin: 'end', finAt: '2026-12-24' }, p18: { fin: 'raise', finAt: '2026-12-25', finP: '49800' }, p31: { fin: 'end', finAt: '2026-12-10' } };
+  return { limits, affGift, TODAY, cats, goals, formats, formatLong, prices, sellers, products, volume, detail, points, course, book, orders, news, reviews,
     product: id => products.find(p => p.id === id) || null };
 })();

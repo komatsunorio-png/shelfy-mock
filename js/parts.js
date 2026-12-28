@@ -56,6 +56,8 @@ window.UI = (function () {
   }
   const tag = (p, plain) => { const t = DATA.formats[p.format] + ' · ' + DATA.volume[p.format]; return plain ? t : `<span class="c-label">${t}</span>`; };
   const rate = p => p.reviews ? `<span class="c-rate"><span aria-hidden="true">★ ${p.rate.toFixed(1)} (${yen(p.reviews)})</span><span class="u-sr">評価${p.rate.toFixed(1)}、レビュー${yen(p.reviews)}件</span></span>` : '<span class="c-rate c-rate--none">レビューなし</span>';
+  // 数量限定・販売期間のひとこと（一覧と商品ページで共通）
+  const limText = id => { const l = Store.limit(id), d = s => s.slice(5).replace(/^0/, ''); return [l.out ? '売り切れました' : l.few ? `残りわずか（あと${l.left}点）` : l.total ? `数量限定 ${yen(l.total)}点` : '', l.ended ? '' : l.end ? `${d(l.end)}まで販売` : '', l.raise ? `${d(l.raise.at)}から ¥${yen(l.raise.price)}` : ''].filter(Boolean); };
   const productUrl = (p, from) => p.id === 'p20' ? url('offer') : url('product', { id: p.id, from });
   // variant: card（棚・一覧）/ row（行の一覧）/ line（カートや確認の1行）/ pick（おすすめ教材）
   function product(id, o = {}) {
@@ -66,7 +68,7 @@ window.UI = (function () {
         <a class="c-item__a" id="${key}" data-remember href="${esc(productUrl(p, o.from === false ? '' : here() + '#' + key))}">
           <span class="c-item__pic">${cover(p)}${o.rank ? `<span class="c-rank"><span class="u-sr">第</span>${o.rank}<span class="u-sr">位</span></span>` : ''}</span>
           ${tag(p)}<span class="c-item__name" title="${esc(p.name)}">${esc(p.name)}</span></a>
-        <p class="c-item__by">${esc(s.name)}</p>
+        <p class="c-item__by">${esc(s.name)}${limText(p.id).length ? `<b class="c-item__lim">${limText(p.id).join('　｜　')}</b>` : ''}</p>
         <p class="c-item__foot">${price(p, '', 1)}${rate(p)}</p>${o.extra || ''}
       </article>`;
     }
@@ -75,7 +77,7 @@ window.UI = (function () {
         ${price(p, 's')}${o.add ? btn({ label: o.inCart ? '追加済み' : o.add === 'order' ? '注文に追加' : 'カートに追加', action: o.add === 'order' ? 'order-add' : 'pick-add', data: { id }, variant: 'sub', size: 's', disabled: o.inCart }) : ''}</li>`;
     return `<li class="c-line"><span class="c-line__pic">${cover(p)}</span>
         <span class="c-line__t"><small>${DATA.formats[p.format]}</small>${link(p.name + (o.blank === false ? '' : ' ↗'), url('product', { id }), { blank: o.blank !== false, cls: 'c-line__name' })}
-        <small>${link(s.name, url('seller', { id: p.seller }), { blank: true })}</small>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span>
+        <small>${link(s.name, url('seller', { id: p.seller }), { blank: true })}</small>${Store.blocked(id) && o.remove ? `<small>${status(Store.blocked(id), 'wait')}</small>` : o.note ? `<small>${esc(o.note)}</small>` : ''}</span>
         ${price(p, 's')}${o.remove ? act('削除', o.remove === 'order' ? 'order-remove' : 'cart-remove', { id }, 'c-line__del') : ''}</li>`;
   }
 
@@ -165,7 +167,7 @@ window.UI = (function () {
   /* --- 販売者の枠：左の案内は、せまい画面では「≡」から開く --- */
   const SNAV = [['ホーム', 's-home'], ['商品', 's-products'], ['商品を登録する', 's-edit-basic'], ['審査の状況', 's-review'], ['注文・購入者', 's-orders'], ['メッセージ', 's-messages'], ['売上・報酬', 's-sales'], ['アフィリエイター', 's-affiliates'], ['集客・販促'], ['無料オファー', 's-offers'], ['特典とお知らせ', 's-benefits'], ['広告を出す', 's-ads'], ['登録と設定'], ['販売者情報・特商法の表記', 's-profile'], ['本人確認と振込口座', 's-identity'], ['メールの受け取り設定', 's-mails'], ['お問い合わせ', 'contact']];
   // 案内で印を付ける親の画面
-  const SUP = { 's-offer-edit': 's-offers', 's-deposit': 's-offers', 's-ad-apply': 's-ads', 's-material': 's-affiliates', 's-edit-price': 's-edit-basic', 's-edit-deliver': 's-edit-basic', 's-edit-page': 's-edit-basic', 's-edit-check': 's-edit-basic', 's-order': 's-orders', 's-unpaid': 's-orders', 's-payout': 's-sales', 's-fix': 's-review', 's-transfer': 's-identity', 's-consent': 's-identity', 's-affiliate': 's-affiliates', 's-special': 's-affiliates', 's-reward': 's-affiliates', 's-message': 's-messages', 's-message-new': 's-messages' };
+  const SUP = { 's-offer-edit': 's-offers', 's-offer-people': 's-offers', 's-deposit': 's-offers', 's-ad-apply': 's-ads', 's-material': 's-affiliates', 's-edit-price': 's-edit-basic', 's-edit-deliver': 's-edit-basic', 's-edit-page': 's-edit-basic', 's-edit-check': 's-edit-basic', 's-order': 's-orders', 's-unpaid': 's-orders', 's-payout': 's-sales', 's-fix': 's-review', 's-transfer': 's-identity', 's-consent': 's-identity', 's-affiliate': 's-affiliates', 's-special': 's-affiliates', 's-reward': 's-affiliates', 's-message': 's-messages', 's-message-new': 's-messages' };
   const ANAV = [['ホーム', 'a-home'], ['紹介する商品を探す', 'a-find'], ['紹介中の商品・リンク', 'a-link'], ['成果', 'a-results'], ['報酬・お支払い', 'a-payments'], ['メッセージ', 'a-messages'], ['登録情報・振込先', 'a-profile'], ['そのほかの紹介'], ['無料オファーを紹介する', 'a-offers'], ['アフィリエイターを招待する', 'a-invite'], ['サポート'], ['お問い合わせ', 'contact']];
   Object.assign(SUP, { 'a-identity': 'a-profile', 'a-consent': 'a-profile', 'a-message-new': 'a-messages', 'a-gift': 'a-link', 'a-payout': 'a-payments', 'a-transfer': 'a-profile', 'a-message': 'a-messages' });
   function sideNav(role) {

@@ -54,6 +54,15 @@ window.Store = (function () {
   // 購入者の画面に反映する販売の状態：'' = 販売中 / 'stop' = 販売停止 / 'hide' = 非公開
   function saleState(id) { const x = (get().sel.items || {})[id], s = x && x.status ? x.status : id === 'p16' ? 'stop' : ''; return s === 'stop' || s === 'hide' ? s : ''; }
 
+  // 数量限定と販売期間。売れた数には、入金待ちの注文も入れる
+  const bought = id => get().orders.concat(get().gOrders).filter(o => o.items.includes(id)).length;
+  function limit(id) {
+    const x = Object.assign({}, DATA.limits[id], (get().sel.items || {})[id]), at = (x.finAt || '').replace(/-/g, '/'), total = x.lim ? +x.qty || 0 : 0, sold = (x.sold || 0) + bought(id) - (x.sold0 || 0), left = Math.max(0, total - sold);
+    return { total, sold, left, out: total > 0 && !left, few: left > 0 && (left <= 3 || left <= total * .1), end: x.fin === 'end' ? at : '', ended: x.fin === 'end' && !!at && at < DATA.TODAY, raise: x.fin === 'raise' && at > DATA.TODAY ? { at, price: +x.finP } : null };
+  }
+  // いま買えない理由（買えるときは空）
+  function blocked(id) { const s = saleState(id), l = limit(id); return s === 'stop' ? '販売を止めています' : s ? '販売していません' : l.ended ? '販売を終了しました' : l.out ? '売り切れました' : ''; }
+
   // 利用者の切り替え。登録したばかりの人は、お気に入りも契約もない状態から始まる
   function become(user) {
     const s = get(), f = first();
@@ -67,14 +76,16 @@ window.Store = (function () {
     set({ user, pending: false, registered: user === 'new' });
   }
 
-  const allOrders = () => (get().user === 'member' ? get().orders.concat(DATA.orders) : get().orders);
+  // 毎月のお支払いができなかったとき（failed）と、そのまま止まったとき（paused）は、12月分の注文を「お支払い失敗」にする
+  const unpaid = o => o.id === 'SH-20261201-000041' && /failed|paused|dropped/.test(get().sub.p07) ? Object.assign({}, o, { status: 'fail' }) : o;
+  const allOrders = () => (get().user === 'member' ? get().orders.concat(DATA.orders.map(unpaid)) : get().orders);
   const findOrder = id => allOrders().find(o => o.id === id) || null;
 
   // 購入した商品（注文から作る。返金済みは出さない）
   function library() {
     const seen = {}, out = [];
     allOrders().forEach(o => o.items.forEach(id => {
-      if (seen[id] || o.status === 'refund') return;
+      if (seen[id] || o.status === 'refund' || o.status === 'fail') return;
       seen[id] = 1; out.push({ id, order: o });
     }));
     return out;
@@ -90,7 +101,7 @@ window.Store = (function () {
   const cardOf = id => get().cards.find(c => c.id === id) || null;
   const payCard = () => isGuest() ? (get().checkout.gcard ? { id: 'g', l: get().checkout.gcard } : null) : cardOf((get().checkout || {}).card) || get().cards[0] || null;      // 今の注文で使うカード
   const myCards = () => isGuest() ? [payCard()].filter(Boolean) : get().cards;
-  const cardInUse = id => { const s = get(); return Object.keys(s.subCard).some(p => s.subCard[p] === id && (s.sub[p] === 'active' || allOrders().some(o => o.times && o.items.includes(p)))); };
+  const cardInUse = id => { const s = get(); return Object.keys(s.subCard).some(p => s.subCard[p] === id && (/active|failed|paused/.test(s.sub[p]) || allOrders().some(o => o.times && o.items.includes(p)))); };
 
   function placeOrder() {
     const c = get().checkout;
@@ -129,6 +140,7 @@ window.Store = (function () {
     }
     if (/^minor/.test(seed)) bm({ minor: { minor: 'need', minorsent: 'sent', minorback: 'back', minorok: 'ok' }[seed] });   // 18歳未満
     if (/^minor/.test(seed)) (as === 'newaff' ? af : sel)({ idn: 1 });
+    if (seed === 'cartout') set({ cart: ['p01', 'p30'], checkout: null });
     if (seed === 'cart') set({ cart: ['p01', 'p02'], checkout: null });
     if (seed === 'checkout') set({ cart: ['p01', 'p02'], checkout: { src: 'cart', items: ['p01', 'p02'], method: 'card', agree: false } });
     if (seed === 'noitem') set({ cart: [], checkout: { src: 'cart', items: [], method: 'card', agree: true } });
@@ -139,7 +151,7 @@ window.Store = (function () {
       set({ orders: [], checkout: { src: 'cart', items: ['p01', 'p02'], method: seed === 'wait' ? 'b' : 'card', agree: true } });
       placeOrder();
     }
-    if (seed === 'active' || seed === 'stopping') set({ sub: { p07: seed, p21: 'ended' } });
+    if (/^(active|stopping|failed|paused)$/.test(seed)) set({ sub: { p07: seed, p21: 'ended' } });
   }
-  return { get, set, reset, allOrders, findOrder, library, placeOrder, nextCard, addCard, cardOf, payCard, myCards, isGuest, findGuest, cardInUse, prepare, become, isSeller, sel, isAff, af, bm, saleState };
+  return { get, set, reset, allOrders, findOrder, library, placeOrder, nextCard, addCard, cardOf, payCard, myCards, isGuest, findGuest, cardInUse, prepare, become, isSeller, sel, isAff, af, bm, saleState, limit, blocked, bought };
 })();

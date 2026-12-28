@@ -22,6 +22,9 @@ window.NOTICE = (function () {
   function buyer() {
     const w = Store.allOrders().find(o => o.status === 'wait'), un = BUY.unread(), out = [];
     if (w) out.push([`入金待ちの注文があります（お支払い期限 ${w.limit}）`, DATA.product(w.items[0]).name, '支払い方法を見る', u('pay-info', { order: w.id }), '注文']);
+    const ng = Object.keys(Store.get().sub).find(k => /failed|paused/.test(Store.get().sub[k]));
+    if (ng) out.push([Store.get().sub[ng] === 'paused' ? 'お支払いを確認できず、受け取りを止めています' : '毎月のお支払いができませんでした（12/24までにカードを変えてください）', DATA.product(ng).name, 'カードを変える', u('card-update', { for: ng }), 'お支払い']);
+    (Store.bm().restock || []).filter(id => !Store.blocked(id)).forEach(id => out.push([`「${DATA.product(id).name}」の販売が再開しました`, '再販売のお知らせを申し込んだ商品です', '商品を見る', u('product', { id }), '商品']));
     un.forEach(m => out.push([`${m.seller}から返事が届いています`, `「${m.t}」`, '読む', u('message', { id: m.id }), 'メッセージ']));
     Store.library().filter(x => DATA.product(x.id).seller === 's01').forEach(x => SEL.notesOf(x.id).slice(0, 1).forEach(n => out.push([`お知らせ「${n[1]}」が届きました`, `山田コンテンツ　${n[0]}`, '見る', u('notice', { p: x.id }), '特典・お知らせ'])));
     return out;

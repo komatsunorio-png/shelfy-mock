@@ -15,6 +15,11 @@
     's-url': [/^https?:\/\/\S+\.\S+/, 'https:// から始まるURLを入れてください'], 's-yt': [/^https:\/\/(www\.youtube\.com|youtu\.be)\/\S+/, 'YouTubeのURL（https://www.youtube.com/ など）を入れてください']
   });
   RULE['s-tel0'] = [/^0\d{1,4}-?\d{1,4}-?\d{3,4}$/, '電話番号の形で入力してください（例：090-0000-0000）'];
+  // 数量限定と販売期間。窓で直すときは、売れた数より少なくできない
+  const soldN = () => { const d = $('#d-limit[open]'); return d ? +d.dataset.sold : 0; };
+  RULE['s-qty'] = [v => whole(between(1, 100000))(v) && n(v) >= soldN(), '1〜100,000の数字で入れてください（すでに売れた数より少なくはできません）'];
+  RULE['s-until'] = [v => v >= '2026-12-17', '今日からあとの日付にしてください']; RULE['s-from'] = [v => v > '2026-12-17', '明日からあとの日付にしてください'];
+  RULE['s-raise'] = [v => whole(between(100, 500000))(v) && n(v) > n(F().price), 'いまの価格より高い金額を、50万円までの数字で入れてください'];
   const lost = () => { toast('保存できませんでした。もう一度お試しください'); };
   const redo = (keep, t) => { rerender(keep); if (t) toast(t); };
   const own = (k, id, v) => sel({ [k]: Object.assign({}, sel()[k], { [id]: v }) });
@@ -63,6 +68,9 @@
   ACT['s-stop-open'] = b => openFor('#d-stop', '[data-stop-name]', b);
   SUB['s-stop'] = (f, b) => run(b, () => { const id = $('#d-stop').dataset.id; S.patch(id, { status: f.how.value }); redo('h1', f.how.value === 'hide' ? '非公開にしました' : '販売を止めました'); });
   ACT['s-resume'] = b => run(b, () => { S.patch(b.dataset.id, { status: 'on' }); redo('h1', '販売を再開しました'); });
+  ACT['s-limit-open'] = b => { const d = $('#d-limit'), i = S.item(b.dataset.id), l = Store.limit(i.id); d.dataset.sold = i.lim ? l.sold : 0;
+    $('#limform').innerHTML = `<form data-submit="s-limit" data-id="${i.id}" novalidate><p><b>${esc(S.nameOf(i))}</b></p>${UI.field({ name: 'qty', id: 'lqty', label: '販売する数（合計）', optional: 1, rule: 's-qty', mode: 'numeric', unit: '点', value: i.lim ? i.qty : '', ph: '例：50', hint: i.lim ? `いままでに${l.sold}点売れました。空にすると、数を決めずに販売します` : '空のままだと、数を決めずに販売します', sample: '50' })}${UI.field({ name: 'finAt', id: 'lfin', label: '販売終了日', optional: 1, type: 'date', rule: 's-until', value: i.fin === 'end' ? i.finAt : '', hint: '空のままだと、終了日を決めずに販売します', sample: '2026-12-31' })}${i.fin === 'raise' ? `<p class="u-note">値上げの予定（${S.limOf(i).pop()}）は、「編集」の「価格・売り方」で変えられます。</p>` : ''}<div class="c-btns">${UI.btn({ label: 'やめる', action: 'close', variant: 'sub' })}${UI.btn({ label: 'この内容にする', submit: true, testid: 'limit-do' })}</div></form>`; d.showModal(); };
+  SUB['s-limit'] = (f, b) => { if (valid(f)) run(b, () => { const i = S.item(f.dataset.id), v = f.qty.value.trim(), at = f.finAt.value; S.patch(i.id, Object.assign({ lim: !!v, qty: v ? String(n(v)) : '' }, i.lim ? {} : { sold: 0, sold0: Store.bought(i.id) }, at ? { fin: 'end', finAt: at } : i.fin === 'end' ? { fin: 'none', finAt: '' } : {})); redo('h1', '数と期間を保存しました。商品ページにすぐ反映されます'); }); };
   ACT['s-del-open'] = b => openFor('#d-del', '[data-del-name]', b);
   ACT['s-del'] = b => run(b, () => { S.patch($('#d-del').dataset.id, { gone: true }); redo('h1', '下書きを削除しました'); });
 
@@ -75,7 +83,8 @@
   /* 登録と設定 */
   SUB['s-law'] = (f, b) => { if (valid(f)) run(b, () => { const first = !S.lawDone(); sel(first ? { law: 1 } : { lawChk: 1 }); if (first) { flash('特商法の表記を登録しました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('変更を受け付けました'); } }); };
   SUB.consent = (f, b) => { if (valid(f)) run(b, () => { Store.bm({ minor: 'sent' }); rerender('h1'); scrollTo(0, 0); toast('同意書を受け付けました'); }); };
-  SUB['s-identity'] = (f, b) => { if (valid(f)) run(b, () => { const m = f.birth && SUI.isMinor(f.birth.value); if (f.birth) Store.bm({ minor: m ? 'need' : '' }); sel({ idn: 1 }); if (m) { flash('書類と口座を受け付けました。続けて、保護者の同意書を出してください'); go(url('s-consent')); } else if (S.fresh()) { flash('書類と口座を受け付けました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('書類と口座を受け付けました'); } }); };
+  SUB['s-identity'] = (f, b) => { if (valid(f)) run(b, () => { const m = f.birth && SUI.isMinor(f.birth.value); const corp = SUI.isCorp() && !!f.cname; if (f.birth || corp) Store.bm({ minor: m ? 'need' : '' }); sel({ idn: 1, corp }); if (m) { flash('書類と口座を受け付けました。続けて、保護者の同意書を出してください'); go(url('s-consent')); } else if (S.fresh()) { flash('書類と口座を受け付けました'); go(url('s-home')); } else { redo('h1'); scrollTo(0, 0); toast('書類と口座を受け付けました'); } }); };
+  document.addEventListener('change', e => { if (e.target.name === 'who' && e.target.closest('[data-submit$=-identity]')) SUI.idWho(e.target); });
   SUB['s-transfer'] = (f, b) => { if (valid(f)) run(b, () => { sel({ trans: 1 }); redo('h1'); scrollTo(0, 0); }); };
   ACT['s-disc'] = b => run(b, () => { own('disc', 'd1', b.dataset.how); redo('h1', b.dataset.how === 'self' ? '開示しました' : 'Shelfyに任せました'); });
 
@@ -88,7 +97,13 @@
   ACT['s-gift-del'] = b => run(b, () => { const l = S.gifts(), i = l.findIndex(g => g.id === b.dataset.id); sel({ gifts: l.filter((g, j) => j !== i) }); redo('h1', `「${l[i].t}」を消しました`); });
   SUB['s-note'] = (f, b) => { if (!valid(f)) return; run(b, () => { const at = f.nd.value; sel({ notes: [[at ? at.slice(5, 10).replace('-', '/') : '12/17', f.nt.value.trim(), f.nto.selectedOptions[0].textContent, '—', at ? '予約' : '配信済み', f.nto.value, f.nb.value.trim().slice(0, 2000)]].concat(sel().notes || []) }); redo('h1', at ? 'お知らせを予約しました' : 'お知らせを配信しました'); }); };
 
-  SUB['s-offer'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id || 'f' + Date.now(), x = { id, t: f.ot.value.trim().slice(0, 60), g: f.og.value, b: f.ob.value.trim().slice(0, 1000), pay: n(f.pay.value) || 0 }, l = sel().offers || []; sel({ offers: l.some(o => o.id === id) ? l.map(o => o.id === id ? x : o) : [x].concat(l) }); flash('無料オファーを審査に出しました'); go(url('s-offers')); }); };
+  SUB['s-offer'] = (f, b) => { if (valid(f)) run(b, () => { const id = f.dataset.id || 'f' + Date.now(), x = { id, t: f.ot.value.trim().slice(0, 60), g: f.og.value, b: f.ob.value.trim().slice(0, 1000), pay: f.pay ? n(f.pay.value) || 0 : AFL.OFFERS.find(o => o.id === id).pay, how: f.how ? f.how.value : AFL.OFFERS.find(o => o.id === id).how, from: f.from.value.replace(/-/g, '/'), to: f.to.value.replace(/-/g, '/') }, l = sel().offers || []; sel({ offers: l.some(o => o.id === id) ? l.map(o => o.id === id ? x : o) : [x].concat(l) }); flash('無料オファーを審査に出しました'); go(url('s-offers')); }); };
+  /* 無料オファーに登録した人 */
+  const chosen = () => $$('main [name=r]:checked').map(e => e.value), noPick = m => { const e = $('#f-r-e'); e.textContent = m; };
+  const setPpl = (l, v, t) => { sel({ ppl: Object.assign({}, sel().ppl, Object.fromEntries(l.map(x => [x, v]))) }); redo('h1', t); };
+  SUB['s-people'] = () => { const l = chosen(), sum = l.length * 100; if (!l.length) { noPick('確定する登録を選んでください'); return; } if (sum > S.deposit()) { noPick(`デポジットの残高が足りません（必要な額 ¥${UI.yen(sum)}）。入金してから確定してください`); return; } noPick(''); $('[data-ppl]').textContent = `${l.length}件　¥${UI.yen(sum)}`; $('#d-ppl').showModal(); };
+  ACT['s-people-do'] = b => run(b, () => { const l = chosen(); $('#d-ppl').close(); setPpl(l, 'ok', `${l.length}件の報酬を確定しました`); });
+  ACT['s-people-ng'] = b => { const l = chosen(); if (!l.length) { noPick('対象外にする登録を選んでください'); return; } run(b, () => setPpl(l, 'ng', `${l.length}件を対象外にしました`)); };
   SUB['s-dep'] = (f, b) => { if (valid(f)) run(b, () => { const v = n(f.dep.value); sel({ dep: (sel().dep || 0) + v, deps: [[v, S.deposit() + v]].concat(sel().deps || []) }); flash('入金を確認しました。残高に反映しています'); go(url('s-offers')); }); };
   SUB['s-ad'] = (f, b) => { if (valid(f)) run(b, () => { sel({ ads: [[f.item.value, f.slot.value, f.from.value, f.weeks.value]].concat(sel().ads || []) }); flash('広告を申し込みました。結果はメールでお知らせします'); go(url('s-ads')); }); };
   SUB['s-material'] = (f, b) => { if (!valid(f)) return; const m = f.mname.value.trim().slice(0, 40); if (S.mats().includes(m)) { APP.setErr(f.mname, '同じ名前の素材があります'); f.mname.focus(); return; } run(b, () => { sel({ mats: S.mats().concat(m), matx: Object.assign({}, sel().matx, { [m]: { size: f.size.value, p: f.item.value } }) }); flash('素材を追加しました'); go(url('s-affiliates')); }); };

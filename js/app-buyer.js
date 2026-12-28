@@ -18,7 +18,10 @@
   CHG['card-pick'] = el => order({ card: el.value });
   SUB['pay-change'] = (f, b) => { if (valid(f)) run(b, () => { const nw = f.payway.value === 'new', v = picked(f); order(v === 'b' ? { method: 'b' } : { method: 'card', card: v }); rerender('[data-for=d-pay]'); toast(nw && !Store.isGuest() ? '新しいカードを登録して、支払い方法を変えました' : '支払い方法を変えました'); }); };
   SUB['card-add'] = (f, b) => { if (valid(f)) run(b, () => { const id = Store.addCard(); if (Store.get().checkout) order({ method: 'card', card: id }); flash(Store.isGuest() ? 'カードを受け付けました' : 'カードを登録しました'); location.replace(f.dataset.next); }); };
-  SUB.card = (f, b) => { if (valid(f)) run(b, () => { const id = picked(f); Store.set({ subCard: Object.assign({}, Store.get().subCard, { [f.dataset.for]: id }) }); flash('毎月のお支払いに使うカードを変えました'); go(url('subscriptions')); }); };
+  ACT.restock = el => { if (!Store.get().user) { HANDLERS.ACT['login-open'](el); return; } const l = Store.bm().restock || [], id = el.dataset.id, on = l.includes(id); Store.bm({ restock: on ? l.filter(x => x !== id) : l.concat(id) }); rerender('[data-action=restock]'); toast(on ? '再販売のお知らせを取りやめました' : '販売が再開したら、お知らせします'); };
+  SUB.card = (f, b) => { if (valid(f)) run(b, () => { const id = picked(f), p = f.dataset.for, sub = Store.get().sub, ng = /failed|paused/.test(sub[p]);
+    if (ng && Store.get().fail === 'card') { Store.set({ fail: '' }); rerender('h1'); $('#alert').innerHTML = `<div class="l-wrap l-wrap--c">${UI.alert('error', 'このカードではお支払いできませんでした', '別のカードを選ぶか、カード会社にお問い合わせください。')}</div>`; scrollTo(0, 0); return; }
+    Store.set({ subCard: Object.assign({}, Store.get().subCard, { [p]: id }), sub: ng ? Object.assign({}, sub, { [p]: 'active' }) : sub }); flash(ng ? '12月分をお支払いしました。これからも、このカードでお支払いします' : '毎月のお支払いに使うカードを変えました'); go(url('subscriptions')); }); };
   ACT['card-remove'] = el => { const c = Store.cardOf(el.dataset.id); Store.set({ cards: Store.get().cards.filter(x => x.id !== c.id) }); rerender('h1'); toast(`${c.l} を削除しました`); };
 
   // 販売者への質問。ログインしている人は、マイページの「メッセージ」に残す

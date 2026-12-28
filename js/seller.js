@@ -14,7 +14,7 @@ window.SEL = (function () {
   const STAT = { on: ['販売中', 'on'], stop: ['販売停止中', 'off'], hide: ['非公開', 'off'], fix: ['修正のお願い', 'wait'], review: ['審査中', 'plain'], draft: ['下書き', 'plain'] };
   const WHO = { all: '誰でも紹介できる', buyer: '購入した人だけ', pick: '特別報酬を設定した人だけ', none: '紹介を受け付けない' };
   const page = (a, b, c) => `<h3>こんな方におすすめ</h3><p>${a}</p><figure data-img="${b}" data-size="l" data-alt="教材の画面"></figure><h3>この商品で身につくこと</h3><p>${c}</p>`;
-  const blank = { name: '', cat: '', kind: 'video', catch: '', thumb: '', bill: 'once', price: '', first: '', trial: '', minm: '', endn: '', times: '3', card: true, bank: false, aff: true, who: 'all', rate: '30', tier: '2', ups: [], refund: '', deliver: 'member', files: [], msg: '', body: '' };
+  const blank = { name: '', cat: '', kind: 'video', catch: '', thumb: '', bill: 'once', price: '', first: '', trial: '', minm: '', endn: '', times: '3', card: true, bank: false, aff: true, who: 'all', rate: '30', tier: '2', ups: [], refund: '', deliver: 'member', files: [], msg: '', body: '', lim: false, qty: '', fin: 'none', finAt: '', finP: '' };
   const full = Object.assign({}, blank, { refund: '購入から14日以内・視聴30%未満なら返金', msg: 'ご購入ありがとうございます。まずは第1章からご覧ください。', files: [['第1章 はじめに.mp4', '120MB'], ['第2章 見出しの作り方.mp4', '98MB'], ['ワークシート.pdf', '4MB']] });
   const pdf = { kind: 'file', deliver: 'dl', refund: '購入から14日以内・未ダウンロードなら返金', files: [['本編.pdf', '12MB']] };
   const mine = [
@@ -29,7 +29,7 @@ window.SEL = (function () {
     ['p17', '12365', 'on', {}], ['p18', '12377', 'on', {}], ['p12', '12352', 'on', {}], ['p13', '12360', 'on', {}], ['p19', '12391', 'on', {}], ['p29', '12349', 'on', {}], ['p30', '12333', 'on', {}], ['p31', '12327', 'on', {}]
   ].map(([id, no, status, x]) => {
     const p = DATA.product(id), k = p ? { video: 'video', pdf: 'file', audio: 'file', member: 'member', sub: 'member' }[p.format] : x.kind || 'file';
-    return Object.assign({ id, no, status }, full, k === 'file' ? pdf : { kind: k }, p ? { name: p.name, cat: p.cat, catch: p.lead, thumb: p.photo, price: String(p.price), bill: p.billing === 'month' ? 'month' : 'once', body: page('はじめて取り組む方へ。', 'desk', p.lead) } : {}, x);
+    return Object.assign({ id, no, status }, full, k === 'file' ? pdf : { kind: k }, p ? { name: p.name, cat: p.cat, catch: p.lead, thumb: p.photo, price: String(p.price), bill: p.billing === 'month' ? 'month' : 'once', body: page('はじめて取り組む方へ。', 'desk', p.lead) } : {}, DATA.limits[id], x);
   });
   // edit を渡すと、公開中の商品の「直している途中の内容」も重ねる
   function item(id, edit) {
@@ -54,6 +54,8 @@ window.SEL = (function () {
   function submit(id) { const i = item(id); patch(id, live(i) ? { rev: 'review', at: '12/17' } : { status: 'review', at: '12/17' }); }
   const typeName = i => i.bill === 'month' ? '継続課金' : i.kind === 'video' ? '動画講座' : i.kind === 'member' ? '会員用ページ' : 'PDF';
   const priceText = i => i.price && num(i.price) ? (i.bill === 'month' ? '月額 ' : '') + '¥' + yen(num(i.price)) : '—';
+  // 数と期間のまとめ（確認・プレビュー・商品の一覧で共通）
+  const limOf = i => [i.lim && num(i.qty) ? `数量限定 ${yen(num(i.qty))}点` : '', i.finAt && i.fin === 'end' ? `${i.finAt.replace(/-/g, '/')} 23:59まで販売` : i.finAt && i.fin === 'raise' && i.bill !== 'month' ? `${i.finAt.replace(/-/g, '/')}から ¥${yen(num(i.finP) || 0)}` : ''].filter(Boolean);
   const nameOf = i => i.name || '（タイトル未入力）';
   const thumb = i => i.thumb ? `<img src="img/${i.thumb}.jpg" alt="">` : '<span>画像なし</span>';
 
@@ -69,7 +71,7 @@ window.SEL = (function () {
   const NGW = /必ず|誰でも|絶対に|通常価格/;
   const plain = i => (i.name + i.catch + i.body).replace(/<[^>]*>/g, '');
   const steps = {
-    basic: i => !!(i.name && i.cat && i.thumb), price: i => num(i.price) >= 100 && num(i.price) <= 500000 && !!i.refund && (!i.aff || num(i.rate) <= 50),
+    basic: i => !!(i.name && i.cat && i.thumb), price: i => num(i.price) >= 100 && num(i.price) <= 500000 && !!i.refund && (!i.aff || num(i.rate) <= 50) && (!i.lim || num(i.qty) > 0) && (i.fin === 'none' || (i.fin === 'raise' && i.bill === 'month') || (!!i.finAt && (i.fin === 'end' || num(i.finP) > num(i.price)))),
     deliver: i => i.files.length > 0, page: i => !!i.body.replace(/<(?!figure)[^>]*>/g, '').trim()
   };
   const checks = i => [[num(i.price) > 0, '価格と受け取り見込みが入っている'], [!!i.refund, '返金の条件が書かれている'], [!!plain(i).trim() && !NGW.test(plain(i)), '誇大な表現（「必ず稼げる」など）がない'], [lawDone(), '特商法の情報を登録済み（全商品で共通）']];
@@ -168,12 +170,16 @@ window.SEL = (function () {
   const giftsOf = p => (Store.get().sel.gifts || G0).filter(g => g.p === p), notesOf = p => (Store.get().sel.notes || []).concat(N0).filter(n => n[4] === '配信済み' && (n[5] === p || n[5] === 'all'));
 
   /* --- デポジット --- */
-  const deposit = () => 18800 + (Store.get().sel.dep || 0) - (Store.get().sel.wd || 0);
+  // 無料オファーに登録した人（最近の12人）。st：open=確認待ち ok=確定 ng=対象外 none=報酬なし（紹介ではない登録）
+  const PEOPLE = [['12/17', '13:20', 'a1'], ['12/17', '09:05', 'a2'], ['12/16', '22:41', ''], ['12/16', '19:12', 'a1'], ['12/16', '08:30', 'a1', 'ng', '同じ人の2回目の登録'], ['12/15', '20:55', 'a3'], ['12/15', '12:10', 'a2', 'ok'], ['12/14', '21:37', ''], ['12/14', '10:02', 'a1', 'ok'], ['12/13', '18:46', 'a4', 'ok'], ['12/12', '23:15', 'a1', 'ok'], ['12/11', '07:58', '']];
+  const people = id => id === 'o1' && !fresh() ? PEOPLE.map(([d, t, via, st, why], n) => ({ id: 'r' + n, day: d, time: t, who: NAMES[n], via, st: !via ? 'none' : (Store.sel().ppl || {})['r' + n] || st || 'open', why: why || '' })) : [];
+  const offPaid = () => 100 * Object.values(Store.get().sel.ppl || {}).filter(x => x === 'ok').length;
+  const deposit = () => 18800 - offPaid() + (Store.get().sel.dep || 0) - (Store.get().sel.wd || 0);
 
   /* --- やること（ホームと通知で同じものを使う）。[題名, 説明, 押す言葉, 行き先] --- */
   function todo() {
-    if (fresh()) return []; const fx = fixes(), w = waiting().length, n = unread().length, u = UI.url;
-    return [pubFix() && ['公開中の商品に修正のお願いがあります（期限 12/24）', `「${esc(DATA.product('p01').name)}」期限を過ぎると、商品ページを一時的に非公開にします`, '直す', u('s-fix')], fx.length && [`審査で修正のお願いが${fx.length}件あります`, `「${esc(fx[0].name)}」商品ページの表現について`, '内容を見る', u('s-review')], n && [`返事がまだのメッセージが${n}件あります`, '購入者・アフィリエイターからのメッセージです', '読む', u('s-messages', { kind: 'open' })], w && [`入金待ちの注文が${w}件あります`, '購入者の入金が確認できると自動で受け取れるようになります', '注文を見る', u('s-unpaid')], !Store.sel().idn && ['本人確認の書類の期限が近づいています', '2027/01/31までに再提出してください', '提出する', u('s-identity')]].filter(Boolean);
+    if (fresh()) return []; const outs = items().filter(i => i.status === 'on' && Store.limit(i.id).out), fx = fixes(), w = waiting().length, n = unread().length, u = UI.url;
+    return [pubFix() && ['公開中の商品に修正のお願いがあります（期限 12/24）', `「${esc(DATA.product('p01').name)}」期限を過ぎると、商品ページを一時的に非公開にします`, '直す', u('s-fix')], fx.length && [`審査で修正のお願いが${fx.length}件あります`, `「${esc(fx[0].name)}」商品ページの表現について`, '内容を見る', u('s-review')], outs.length && [`売り切れた商品が${outs.length}件あります`, `「${esc(outs[0].name)}」数を増やすと、販売を再開できます`, '商品を見る', u('s-products', { kind: 'on' })], n && [`返事がまだのメッセージが${n}件あります`, '購入者・アフィリエイターからのメッセージです', '読む', u('s-messages', { kind: 'open' })], w && [`入金待ちの注文が${w}件あります`, '購入者の入金が確認できると自動で受け取れるようになります', '注文を見る', u('s-unpaid')], !Store.sel().idn && ['本人確認の書類の期限が近づいています', '2027/01/31までに再提出してください', '提出する', u('s-identity')]].filter(Boolean);
   }
 
   const mats = () => Store.sel().mats || (fresh() ? [] : ['バナーA（青）', 'バナーB（正方形）']);
@@ -181,7 +187,7 @@ window.SEL = (function () {
   // 広告の枠。[名前, 料金, 説明, 印, 1週間の額]
   const SLOTS = [['トップの「注目の商品」', '¥30,000／週', 'トップの棚の先頭に出ます', 'a', 30000], ['検索結果の上', '1クリック ¥40', 'キーワードに合わせて出ます', 'b', 0], ['カテゴリの先頭', '¥15,000／週', 'カテゴリ一覧の上に出ます', 'c', 15000]];
 
-  return { SLOTS, mats, gifts, notes, giftsOf, notesOf, deposit, todo, allOrders, MSG, talk, FEE, fresh, num, yen, minus, esc, KIND, BILL, STAT, WHO, OST, ISSUES, AFF, MONTHS, NGW, blank, item, items, shared, told, raw: () => dec, patch, live, save, submit, typeName, priceText, nameOf, thumb, calc, split, steps, checks, plain, lawDone, idDone, pubFix, fixes, orders, monthOrders, cancelled, waiting, order, affPay, net, good, sum, add, days, limit, affs, special, messages, unread, mail };
+  return { SLOTS, mats, gifts, notes, giftsOf, notesOf, deposit, people, offPaid, todo, allOrders, MSG, talk, FEE, fresh, num, yen, minus, esc, KIND, BILL, STAT, WHO, OST, ISSUES, AFF, MONTHS, NGW, blank, item, items, shared, told, raw: () => dec, patch, live, save, submit, typeName, priceText, limOf, nameOf, thumb, calc, split, steps, checks, plain, lawDone, idDone, pubFix, fixes, orders, monthOrders, cancelled, waiting, order, affPay, net, good, sum, add, days, limit, affs, special, messages, unread, mail };
 })();
 
 /* --- 販売者の画面だけの部品 --- */
@@ -244,7 +250,16 @@ window.SUI = (function () {
   const slot = (id, t, small) => `<div class="c-field s-slot"><button type="button" class="s-drop" id="f-${id}" data-label="${t}" data-action="s-pick"><b>${t}</b><small>${small}</small></button><p class="c-field__e" id="f-${id}-e"></p></div>`;
   const picked = id => (document.getElementById('f-' + id) || { dataset: {} }).dataset.on;
   const papers = () => `<p>運転免許証・マイナンバーカード（表面のみ）・パスポートのいずれか。スマホで撮影してアップロードできます。</p><div class="s-slots">${slot('front', '表面', '画像を選ぶ／ドラッグ＆ドロップ')}${slot('back', '裏面', 'マイナンバーカードは不要です')}<div class="s-qr"><span aria-hidden="true">QR</span><small>スマホで撮影する</small></div></div>`;
+  // 個人か法人か。選ぶと、出す書類が変わる（?who=corp で法人の状態を開ける）
+  const isCorp = () => UI.q().get('who') === 'corp';
+  const who = () => choice('who', '登録する人', [['person', '個人・個人事業主', '本人の書類を出します'], ['corp', '法人', '登記事項証明書と、代表者の書類を出します']], isCorp() ? 'corp' : 'person');
+  const corpPapers = () => { const f = UI.field; return `${f({ name: 'cname', label: '法人名', required: 1, ph: '株式会社○○', sample: '株式会社サンプル', hint: '登記と同じ名前を入れてください' })}${f({ name: 'cadr', label: '本店の所在地', required: 1, ph: '東京都○○区…', sample: '東京都○○区1-2-3', hint: '登記と同じ所在地を入れてください' })}${f({ name: 'crep', label: '代表者のお名前', required: 1, ph: '山田 太郎', sample: '山田 太郎' })}
+    <h3>法人の書類</h3><div class="s-slots">${slot('reg', '登記事項証明書', '履歴事項全部証明書・発行から3か月以内・全ページ')}</div><h3>代表者の本人確認書類</h3>${papers()}<div class="s-slots">${slot('adr', '代表者の住所がわかる書類', '公共料金の領収書など・発行から3か月以内')}</div>${UI.tbd('法人に出してもらう書類の種類と、登記事項証明書の期限（3か月）')}${UI.tbd('法人の代表者以外の担当者が登録するときの、委任状などの扱い')}${UI.tbd('法人の代表者が18歳未満のときの扱い')}`; };
+  const idForm = () => who() + (isCorp() ? corpPapers() : birth() + papers());
+  const idNg = () => [['f-reg', '登記事項証明書'], ['f-front', '書類の表面'], ['f-adr', '代表者の住所がわかる書類']].filter(([id]) => document.getElementById(id)).map(([id, t]) => [id, picked(id.slice(2)) ? '' : t + 'を選んでください']);
+  // 切り替えても、下の口座などに入れた内容は残す
+  function idWho(el) { const p = UI.q(), keep = [...el.form.elements].filter(e => e.name && e.type !== 'radio').map(e => [e.name, e.value]); if (el.value === 'corp') p.set('who', 'corp'); else p.delete('who'); history.replaceState(null, '', location.pathname.split('/').pop() + (p.toString() ? '?' + p : '')); APP.rerender(`[name=who][value=${el.value}]`); keep.forEach(([k, v]) => { const e = document.querySelector(`main form [name=${k}]`); if (e) e.value = v; }); }
   const talk = (l, mine, names) => `<ol class="s-talk">${l.map(([w, t, b, f]) => `<li class="s-talk--${w === mine ? 'me' : 'you'}"><p><b>${names[w === mine ? 0 : 1]}</b><small>${t}</small></p><p>${esc(b).replace(/\n/g, '<br>')}</p>${f ? `<p>${UI.act('📎 ' + f, 'download', { f })}</p>` : ''}</li>`).join('')}</ol>`;
   const attach = () => '<div class="c-field"><p class="s-lab">ファイル<span class="c-tag">任意</span></p><button type="button" class="s-drop s-drop--s" id="f-att" data-action="s-pick"><b>ファイルを選ぶ</b><small>画像・PDF（10MBまで）</small></button></div>';
-  return { birth, birthNg, isMinor, minor, minorBar, MST, consent, consentNg, range, period, perInput, bank, slot, picked, papers, talk, attach, table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, ups };
+  return { isCorp, idForm, idNg, idWho, birth, birthNg, isMinor, minor, minorBar, MST, consent, consentNg, range, period, perInput, bank, slot, picked, papers, talk, attach, table, top, up, stats, bill, box, note, choice, filter, sel, inp, pager, ups };
 })();

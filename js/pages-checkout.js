@@ -5,7 +5,7 @@
   const sum = ids => ids.reduce((a, id) => a + DATA.product(id).price, 0);
   const step = (n, body) => `${stepper(Store.isGuest() || (n === 3 && !Store.get().user) ? GSTEPS : STEPS, n)}<div class="l-wrap l-wrap--c">${body}</div>`;
   // 一緒に選ばれている教材。how：'cart'＝カートに追加／'order'＝この注文に追加
-  const picks = (ids, how, note) => `<section class="p-picks"><h2>${how === 'cart' && !note ? 'この商品と一緒に選ばれている教材' : '関連するおすすめ教材'}</h2><p class="u-note">${note || ''}商品ページは別ウィンドウで開きます</p><ul>${['p12', 'p13', 'p14'].map(id => product(id, { variant: 'pick', add: how, inCart: ids.includes(id) })).join('')}</ul></section>`;
+  const picks = (ids, how, note) => `<section class="p-picks"><h2>${how === 'cart' && !note ? 'この商品と一緒に選ばれている教材' : '関連するおすすめ教材'}</h2><p class="u-note">${note || ''}商品ページは別ウィンドウで開きます</p><ul>${['p12', 'p13', 'p14'].filter(id => !Store.blocked(id)).map(id => product(id, { variant: 'pick', add: how, inCart: ids.includes(id) })).join('')}</ul></section>`;
   // 分割払いは、今日のお支払いと残りを分けて出す（割り切れない分は初回に足す）
   const split = ids => { const p = DATA.product(ids[0]); return p.times ? SEL.split({ times: p.times, price: p.price }) : null; };
   const splitNote = x => `毎月17日に、残り${x.n - 1}回（¥${yen(x.rest)}ずつ）を自動でお支払いします。途中で解約はできません。`;
@@ -30,12 +30,12 @@
 
   /* B07 カート */
   P.cart = { title: 'カート', shell: 'checkout', render() {
-    const ids = Store.get().cart;
+    const ids = Store.get().cart, ng = ids.filter(Store.blocked);
     if (!ids.length) return step(0, `<h1>カート</h1>${empty('カートに商品がありません', '', btn({ label: '商品を探す', href: url('list') }) + btn({ label: 'トップへ', href: 'top.html', variant: 'sub' }))}`);
-    return step(0, `<div class="l-two"><div><h1>カート（${ids.length}点）</h1><p class="u-note">商品名を押すと、商品ページを別ウィンドウで開きます</p>
+    return step(0, `<div class="l-two"><div><h1>カート（${ids.length}点）</h1><p class="u-note">商品名を押すと、商品ページを別ウィンドウで開きます</p>${ng.length ? alert('warn', `いま買えない商品が${ng.length}点入っています`, '売り切れや販売の終了のためです。削除すると、購入手続きに進めます。') : ''}
       <ul class="c-lines">${ids.map(id => product(id, { variant: 'line', remove: true })).join('')}</ul>${picks(ids, 'cart')}
       <ul class="c-dots"><li>デジタル商品のため、購入後すぐにマイページで受け取れます。配送はありません。</li><li>継続課金（月額）と分割払いの商品は、カートに入りません。商品ページから、1つずつ手続きします。</li></ul>${link('‹ 買い物を続ける', 'top.html')}</div>
-      ${summary(ids, btn({ label: '購入手続きへ進む', action: 'to-checkout', block: true, testid: 'to-checkout' }))}</div>`);
+      ${summary(ids, btn({ label: '購入手続きへ進む', action: 'to-checkout', block: true, testid: 'to-checkout', disabled: !!ng.length }))}</div>`);
   } };
 
   const regForm = () => `<form data-submit="register" novalidate>
@@ -94,16 +94,16 @@
   /* B14 ご注文内容の確認（WFどおり、通常のヘッダーと5段階の表示）*/
   P.confirm = { title: 'ご注文内容の確認', guard: 'auth', pass: Store.isGuest, render() {
     const c = Store.get().checkout, g = Store.isGuest(); if (!c) return `<div class="l-wrap l-wrap--c"><h1>ご注文内容の確認</h1>${noOrder()}</div>`;
-    const none = !c.items.length, pc = Store.payCard(), nocard = c.method === 'card' && !pc;
+    const ng = c.items.filter(Store.blocked).length, none = !c.items.length, pc = Store.payCard(), nocard = c.method === 'card' && !pc;
     const first = none ? null : DATA.product(c.items[0]), month = c.src === 'sub', sp = none ? null : split(c.items), alone = month || !!sp;
     const block = (t, h, b) => `<section class="c-box"><div class="p-block__h"><h2>${t}</h2>${h}</div>${b}</section>`;
-    return `${stepper(['カート', g ? 'ご購入方法' : 'ログイン', 'お支払い', '確認', '完了'], 3)}<div class="l-wrap l-wrap--c"><h1>ご注文内容の確認</h1>${none ? alert('warn', '注文する商品がありません', '商品を追加すると、注文を確定できます。') : alert('info', 'まだ注文は確定していません', '内容を確かめて「注文を確定する」を押してください。')}
+    return `${stepper(['カート', g ? 'ご購入方法' : 'ログイン', 'お支払い', '確認', '完了'], 3)}<div class="l-wrap l-wrap--c"><h1>ご注文内容の確認</h1>${none ? alert('warn', '注文する商品がありません', '商品を追加すると、注文を確定できます。') : ng ? alert('warn', `いま買えない商品が${ng}点あります`, '手続きの間に、売り切れたか販売が終わりました。削除すると、注文を確定できます。') : alert('info', 'まだ注文は確定していません', '内容を確かめて「注文を確定する」を押してください。')}
       <div class="l-two"><div>${block('ご注文の商品', '', none ? empty('商品が1つも入っていません', '<p>すべて削除したため、このままでは注文できません。</p>', btn({ label: '商品を探す', href: url('list') }) + btn({ label: 'カートを見る', href: url('cart'), variant: 'sub' })) : `<ul class="c-lines">${c.items.map(id => product(id, { variant: 'line', note: '購入後すぐ見られます', remove: 'order' })).join('')}</ul>`)}
         ${block('お支払い方法', act('変更する', 'open', { for: 'd-pay' }, ''), `<p data-testid="payway">${nocard ? (g ? 'カードがまだ入力されていません。「変更する」から入力してください' : 'カードがまだ登録されていません。「変更する」から登録してください') : c.method === 'card' ? 'クレジットカード　' + esc(pc.l) + '（' + (sp ? `分割払い・${sp.n}回` : month ? '毎月' : '一括') + '）' : '支払い方法B（入金が確認できてから受け取れます）'}</p>`)}
         ${g ? block('ご注文者（ゲスト）', link('変更する', url('payment'), { testid: 'guest-edit' }), dl([['お名前', '山田 太郎'], ['メールアドレス', 'yamada@example.com']]) + '<p class="u-note">商品を受け取るリンクを、このアドレスに送ります。まちがいがないか確かめてください。</p>') : block('ご購入者', '', dl([['お名前', '山田 太郎'], ['メールアドレス', 'yamada@example.com']]) + buyer())}
         ${block('ご確認ください', '', `<ul class="c-dots"><li>デジタル商品のため、購入後のキャンセルはできません（返金の条件は各商品ページ）</li>${none ? '' : `<li>販売者は${esc(DATA.sellers[first.seller].name)}${c.items.length > 1 ? 'ほか' : ''}です（${link('特定商取引法に基づく表記', url('seller', { id: first.seller }, 'law'), { blank: true })}）</li>`}<li>${g ? '商品と領収書は、メールのリンクから受け取れます' : '領収書はマイページからいつでも発行できます'}</li></ul>`)}</div>
         <form class="p-sum p-sum--fix" data-submit="place" novalidate><h2>お支払い</h2>${dl([[`商品（${c.items.length}点）`, '¥' + yen(sum(c.items)) ], ['手数料', '¥0']])}<p class="p-sum__t"><span>${month || sp ? '今日の' : ''}お支払い${sp ? '' : '合計'}（税込）</span><b data-testid="total">¥${yen(sp ? sp.first : sum(c.items))}</b></p>${sp ? `<p class="u-note">${splitNote(sp)}</p>` : ''}
-          ${month ? '<p class="u-note">次回から毎月17日に自動でお支払い</p>' : ''}${check({ name: 'ok', required: 1, checked: true, label: '上の内容と、利用規約・返金の条件に同意します' })}${btn({ label: '注文を確定する', submit: true, variant: 'buy', block: true, testid: 'place', disabled: none || nocard })}${none || nocard ? `<p class="u-note">${none ? '商品がないため、注文を確定できません' : `カードを${g ? '入力' : '登録'}すると、注文を確定できます`}</p>` : ''}<p>${link('‹ お支払い方法に戻る', url('payment'), { testid: 'back-payment' })}</p></form></div>${alone ? picks(Store.get().cart, 'cart', `${month ? '月額' : '分割払い'}の商品は1つずつの手続きなので、この注文には足せません。カートに入れて、このあと続けて購入できます。`) : picks(c.items, 'order', 'この注文に足して、一緒に購入できます。')}</div>
+          ${month ? '<p class="u-note">次回から毎月17日に自動でお支払い</p>' : ''}${check({ name: 'ok', required: 1, checked: true, label: '上の内容と、利用規約・返金の条件に同意します' })}${btn({ label: '注文を確定する', submit: true, variant: 'buy', block: true, testid: 'place', disabled: none || nocard || !!ng })}${none || nocard || ng ? `<p class="u-note">${ng ? '買えない商品を削除すると、注文を確定できます' : none ? '商品がないため、注文を確定できません' : `カードを${g ? '入力' : '登録'}すると、注文を確定できます`}</p>` : ''}<p>${link('‹ お支払い方法に戻る', url('payment'), { testid: 'back-payment' })}</p></form></div>${alone ? picks(Store.get().cart, 'cart', `${month ? '月額' : '分割払い'}の商品は1つずつの手続きなので、この注文には足せません。カートに入れて、このあと続けて購入できます。`) : picks(c.items, 'order', 'この注文に足して、一緒に購入できます。')}</div>
       ${UI.dialog('d-pay', 'お支払い方法を変える', `<form id="f-pay" data-submit="pay-change" novalidate>${payPick(c.method === 'b' ? 'b' : pc ? pc.id : '', !alone)}${alone ? `<p class="u-note">${month ? '月額' : '分割払い'}の商品は、クレジットカードだけ使えます</p>` : ''}${btn({ label: 'この支払い方法にする', submit: true, block: true, testid: 'pay-do' })}</form>`)}`;
   } };
 

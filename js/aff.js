@@ -13,7 +13,7 @@ window.AFL = (function () {
   function offer(id) {                    // 商品の情報と紹介の条件。販売者が変えた設定がすぐ反映される
     const p = DATA.product(id); if (!p) return null;
     const own = p.seller === 's01', m = own ? S.shared(id) : null, x = OTHER[id]; if (own ? !m : !x) return null;
-    const c = own ? { base: num(m.rate) || 0, who: m.who, open: m.status === 'on' && m.aff, stop: m.status !== 'on', ups: m.ups, tier: m.tier == null || m.tier === '' ? 2 : num(m.tier) || 0, no: m.no, cv: CV[id] || 0.5 } : { base: num(x[0]), who: x[1], open: true, stop: false, ups: [], tier: 2, no: '13' + id.slice(1) + '0', cv: x[2] };
+    const c = own ? { base: num(m.rate) || 0, who: m.who, open: m.status === 'on' && m.aff && !Store.limit(id).ended, stop: m.status !== 'on' || Store.limit(id).ended, out: Store.limit(id).out, ups: m.ups, tier: m.tier == null || m.tier === '' ? 2 : num(m.tier) || 0, no: m.no, cv: CV[id] || 0.5 } : { base: num(x[0]), who: x[1], open: true, stop: false, ups: [], tier: 2, no: '13' + id.slice(1) + '0', cv: x[2] };
     const sp = fresh() ? null : own ? (Store.get().sel.spec || {})['a1-' + id] : x[3] ? { rate: x[3] } : null, on = sp && (!sp.end || sp.end.replace(/-/g, '/') >= TODAY);
     const total = own && !fresh() ? good().filter(o => o.p === id).length + ((S.AFF.a1.before || {})[id] || 0) : 0;
     let up = c.base, next = null; c.ups.forEach(([n, r]) => { if (total >= num(n)) up = Math.max(up, c.base + num(r)); else if (!next) next = { n: num(n), rate: c.base + num(r), left: num(n) - total }; });
@@ -65,7 +65,8 @@ window.AFL = (function () {
 
   /* --- 無料オファー --- */
   const wdAll = () => S.deposit() <= 0;   // 販売者の前払い残高がなくなると止まる
-  const OFFERS = [{ id: 'o1', t: '文章力チェックシートと動画3本', s: '山田コンテンツ', pay: 100, n: 42, no: '12410', p: 'p20' }, { id: 'o2', t: '投資の始め方 動画5本', s: 'マネー通信', pay: 150, n: 0, no: '13310', p: 'p07' }, { id: 'o3', t: 'LPテンプレート5種', s: '山田コンテンツ', pay: 0, n: 0, no: '12430', p: 'p13' }];
+  const OFFERS = [{ id: 'o1', t: '文章力チェックシートと動画3本', s: '山田コンテンツ', pay: 100, n: 42, no: '12410', p: 'p20', from: '2026/11/01', to: '2026/12/31', how: 'manual', all: 1204 }, { id: 'o2', t: '投資の始め方 動画5本', s: 'マネー通信', pay: 150, n: 0, no: '13310', p: 'p07', from: '2026/12/01', to: '2027/01/31', how: 'auto', all: 310 }, { id: 'o3', t: 'LPテンプレート5種', s: '山田コンテンツ', pay: 0, n: 0, no: '12430', p: 'p13', from: '2026/10/01', to: '2026/12/15', how: 'auto', all: 88 }];
+  const over = o => !!o.to && o.to < TODAY;   // 募集が終わったか
   const offers = () => OFFERS.map(o => Object.assign({}, o, { n: fresh() ? 0 : o.n, stop: o.s === '山田コンテンツ' && o.pay > 0 && wdAll(), url: `https://shelfy.example/o/${o.no}?ref=${KEY()}` }));
   const offerPay = () => offers().reduce((a, o) => a + o.pay * o.n, 0);
 
@@ -116,5 +117,5 @@ window.AFL = (function () {
   const mats = id => (Store.get().sel.mats || Object.keys(SIZE)).map(m => [m, (Store.get().sel.matx || {})[m] || { size: SIZE[m] || '', p: 'p01' }]).filter(x => x[1].p === id).map(([m, x]) => [m, x.size]).concat(id === 'p07' ? [['レポートのバナー', '300×250']] : []);
   const phrase = { p01: '商品ページや広告の文章を、見出しから申し込みの一文まで書き直せる動画講座です。', p07: '毎月の相場の見通しを、図でやさしく読めるレポートです。' };
 
-  return { OFFERS, todo, TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, rateOf, epc, span, hits, FIRST, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, inbox, sent, toShelfy, unread, gift, glink, mats, phrase, yen };
+  return { OFFERS, over, todo, TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, rateOf, epc, span, hits, FIRST, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, inbox, sent, toShelfy, unread, gift, glink, mats, phrase, yen };
 })();

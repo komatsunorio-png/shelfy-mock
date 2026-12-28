@@ -43,8 +43,9 @@
   const OFFER = Object.fromEntries(AFL.OFFERS.map(o => [o.id, o]));
   P.offer = { title: '無料オファーの登録', render() {
     const o = OFFER[q().get('id')] || OFFER.o1, p = DATA.product(o.p), s = DATA.sellers[p.seller], u = Store.get().user;
+    if (AFL.over(o)) return wrap([['無料オファー']], `<div class="p-offer"><div class="p-item__pic">${UI.cover(p)}</div><div><p>${status('募集終了', 'off')}</p><h1>【無料】${o.t}</h1><p>${link(s.name, url('seller', { id: p.seller }))}</p></div></div>${alert('info', 'この無料オファーの募集は終わりました', `募集期間：${o.from}〜${o.to}。登録した方は、メールのリンクから今までどおり受け取れます。`)}<div class="c-btns">${btn({ label: 'この販売者の商品を見る', href: url('seller', { id: p.seller }, 'items') })}</div>`);
     return wrap([['無料オファー']], q().get('done') === '1' ? `<h1>登録しました</h1>${alert('ok', '受け取りの案内をメールで送りました', 'メールのリンクから受け取れます。')}<div class="c-btns">${btn({ label: u ? 'マイページへ' : 'トップへ', href: u ? url('mypage') : 'top.html' })}</div>`
-      : `<div class="p-offer"><div class="p-item__pic">${UI.cover(p)}</div><div><p>${status('無料', 'on')}</p><h1>【無料】${o.t}</h1><p>${link(s.name, url('seller', { id: p.seller }))}</p><p>メールアドレスを登録すると、すぐに受け取れます。</p></div></div>
+      : `<div class="p-offer"><div class="p-item__pic">${UI.cover(p)}</div><div><p>${status('無料', 'on')}</p><h1>【無料】${o.t}</h1><p>${link(s.name, url('seller', { id: p.seller }))}</p><p>メールアドレスを登録すると、すぐに受け取れます。</p><p class="u-note">募集期間：${o.to} 23:59まで</p></div></div>
       <form class="c-box" data-submit="to-done" novalidate>${field({ name: 'name', label: 'お名前', required: 1, ph: '山田 太郎', value: u ? '山田 太郎' : '' })}${field({ name: 'mail', label: 'メールアドレス', required: 1, type: 'email', rule: 'mail', ph: 'example@mail.com', value: u ? 'yamada@example.com' : '' })}${check({ name: 'mm', checked: 1, label: s.name + 'からのメール（メルマガ）を受け取る' })}${btn({ label: '無料で受け取る', submit: true, block: true })}</form><p class="u-note">登録した情報は販売者に渡ります　${tbd('個人情報の扱いは要確認')}</p>`);
   } };
 
