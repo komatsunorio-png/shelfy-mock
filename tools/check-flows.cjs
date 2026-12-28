@@ -277,6 +277,16 @@ const FLOWS = {
     ok('生年月日・保護者の情報を保存していない', !/2008-12|花子|hanako|090-0000/.test(await b.ev(`JSON.stringify(localStorage)+JSON.stringify(sessionStorage)+location.href`))); await b.reload(); ok('再読込しても確認待ちのまま', await main('同意書を受け取りました')); await b.go(base + 's-home.html'); ok('ホームにも確認中と出る', await main('同意書を確認しています'));
     await b.go(base + 's-consent.html?as=newseller&seed=minorback'); ok('出し直し：理由が出て、もう一度出せる', await main('出し直しをお願いします') && await b.ev(`!!document.querySelector('${T('consent-send')}')`));
     await b.go(base + 'a-identity.html?as=newaff'); await birth('2010-05-01'); await b.click('#f-front'); await b.click(T('id-send')); await b.at('a-consent'); ok('アフィリエイターも、同じ同意書の画面へ進む', await b.ev(`!!document.querySelector('.c-hd--seller')`) && await main('保護者の同意書を提出する')); await b.go(base + 'a-payments.html'); ok('報酬の画面に、同意書が必要と出る', await main('保護者の同意書が必要です'));
+  },
+  'F28 画面一覧のチェックフロー': async (b, ok) => {
+    const n = `document.querySelector('#checks [role=status]').textContent`, key = `JSON.parse(localStorage.getItem('shelfy-mock-check')||'[]').length`, box = '[data-flow=b1] ul li:nth-child(1) input', seen = `[...document.querySelectorAll('[data-flow]')].filter(e=>e.offsetHeight).length`;
+    await b.go(base + 'index.html'); const files = await b.ev(`CHECKS.flatMap(g=>g[1]).map(f=>f[2].split('.html')[0]).filter(f=>!SCREEN_FILES.includes(f)).join()`), flows = await b.ev(`CHECKS.flatMap(g=>g[1]).length`); ok('どの流れも、ある画面から始まる', files === '');
+    ok('項目の重なりがない', await b.ev(`(l=>new Set(l).size===l.length)([...document.querySelectorAll('#checks input[value*="|"]')].map(e=>e.value))`)); ok('はじめは0項目', /^チェック済み 0／/.test(await b.ev(n)));
+    await b.click(box); ok('チェックすると、件数が増える', /^チェック済み 1／/.test(await b.ev(n)) && await b.ev(`document.querySelector('[data-all=b1]').indeterminate`)); await b.reload(); ok('再読込しても残る', await b.ev(`document.querySelector('${box}').checked`));
+    await b.click('[data-all=b1]'); ok('流れの見出しで、まとめてチェックできる', await b.ev(`document.querySelector('[data-flow=b1]').classList.contains('is-done')&&${key}===5`)); await b.click('[data-left]'); ok('「残りだけ表示する」で、済んだ流れが隠れる', await b.ev(seen) === flows - 1);
+    await b.click('[data-left]'); await b.go(base + 'top.html'); await b.click('.k-bar summary'); await b.click('[data-k=reset]'); await b.at('top'); await b.go(base + 'index.html'); ok('モックを「はじめの状態に戻す」にしても、チェックは残る', await b.ev(key) === 5);
+    await b.ev(`window.confirm=()=>false`); await b.click('[data-clear]'); ok('「すべて外す」は、確かめてから外す', await b.ev(key) === 5); await b.ev(`window.confirm=()=>true`); await b.click('[data-clear]'); ok('すべて外せる', await b.ev(key) === 0);
+    for (const w of [1440, 768, 375]) { await b.size(w); if (!await b.ev(`document.documentElement.scrollWidth<=innerWidth`)) ok('横にはみ出さない：' + w, false); } ok('パソコンとスマホの幅で、横にはみ出さない', true);
   }
 };
 (async () => {
