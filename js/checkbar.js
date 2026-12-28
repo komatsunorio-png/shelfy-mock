@@ -30,7 +30,7 @@ window.CheckBar = (function () {
     if (b.dataset.k === 'fill') (document.querySelector('dialog[open]') || document.querySelector('main')).querySelectorAll('form input, form textarea, form select').forEach(el => {
       if (el.readOnly || el.type === 'radio' || el.type === 'search' || el.closest('dialog:not([open])') || 'nofill' in el.dataset) return;
       if (el.type === 'checkbox') { if ('required' in el.dataset && !el.checked) el.click(); return; }
-      if (!el.value) el.value = el.dataset.sample ? el.dataset.sample : el.tagName === 'SELECT' ? el.options[1].value : el.dataset.rule === 'mail' ? 'yamada@example.com' : el.type === 'password' ? 'sample-0000' : el.tagName === 'TEXTAREA' ? '見本の文章です。' : '山田 太郎';
+      if (!el.value) el.value = el.dataset.sample ? el.dataset.sample : el.tagName === 'SELECT' ? (el.options[1] || el.options[0]).value : el.dataset.rule === 'mail' ? 'yamada@example.com' : el.type === 'password' ? 'sample-0000' : el.tagName === 'TEXTAREA' ? '見本の文章です。' : '山田 太郎';
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
   });

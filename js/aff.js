@@ -111,11 +111,10 @@ window.AFL = (function () {
 
   /* --- 特典と素材 --- */
   const gift = id => { const g = (af().gift || {})[id]; return g === undefined ? (fresh() ? null : DATA.affGift[id] || null) : g; };
-  // 特典付きリンク。特典を登録したあとに、ふつうの紹介リンクとは別に作る
-  const glink = id => { const v = (af().glink || {})[id]; return !!gift(id) && (v === undefined ? !fresh() && !!DATA.affGift[id] : !!v); };
+  // 特典を登録すると、特典付きリンクが自動で発行される（ふつうの紹介リンクとは別のURL）
   const SIZE = { 'バナーA（青）': '728×90', 'バナーB（正方形）': '300×250' };
   const mats = id => (Store.get().sel.mats || Object.keys(SIZE)).map(m => [m, (Store.get().sel.matx || {})[m] || { size: SIZE[m] || '', p: 'p01' }]).filter(x => x[1].p === id).map(([m, x]) => [m, x.size]).concat(id === 'p07' ? [['レポートのバナー', '300×250']] : []);
   const phrase = { p01: '商品ページや広告の文章を、見出しから申し込みの一文まで書き直せる動画講座です。', p07: '毎月の相場の見通しを、図でやさしく読めるレポートです。' };
 
-  return { OFFERS, over, todo, TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, rateOf, epc, span, hits, FIRST, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, inbox, sent, toShelfy, unread, gift, glink, mats, phrase, yen };
+  return { OFFERS, over, todo, TODAY, fresh, KEY, offer, can, bought, WHO, catalog, made, has, rateOf, epc, span, hits, FIRST, month, rows, good, isGood, sum, ST, days, clicks, offers, offerPay, invites, tierOpen, tierDone, corp, pays, next, owed, open, bank, messages, inbox, sent, toShelfy, unread, gift, mats, phrase, yen };
 })();

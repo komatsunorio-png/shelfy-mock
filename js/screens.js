@@ -4,8 +4,8 @@
 window.SCREENS = [
   ['探す・商品ページ', [
     ['B01', 'top', 'トップ', '7:338', '19:650', '直接・ロゴ', 'B02 B03 B04 B06', [['未ログイン', '?as=guest'], ['ログイン済み', '?as=member']], ['OPEN-10', 'OPEN-15', 'OPEN-18', 'OPEN-20']],
-    ['B02', 'list', '商品の一覧・検索結果', '7:648 / 43:619', '19:880 / 44:700', 'B01・ヘッダー', 'B03', [['カテゴリ', '?cat=biz'], ['絞り込み中', '?cat=biz&fmt=pdf&price=b'], ['検索結果', '?q=文章'], ['0件', '?q=文章 添削 個別&rate=4'], ['ランキング', '?kind=rank'], ['新着', '?kind=new'], ['特集', '?kind=feature'], ['行の表示', '?view=row'], ['2ページ目', '?p=2'], ['長文・画像なし', '?test=1&q=表示の確認用']], ['OPEN-11']],
-    ['B03', 'product', '商品ページ', '9:583 / 92:924 / 43:818', '19:1042 / 95:970 / 51:753', 'B01 B02 B04 B16', 'B07 B08 B13 B32', [['買い切り', '?id=p01'], ['月額', '?id=p07'], ['分割払い', '?id=p32'], ['販売終了', '?id=p01&state=ended'], ['残りわずか（数量限定）', '?id=p29'], ['売り切れ', '?id=p30'], ['販売終了日あり', '?id=p12'], ['値上げの予告', '?id=p18'], ['レビューなし', '?id=p24'], ['長文', '?id=p98'], ['画像なし', '?id=p99'], ['商品なし', '?id=none']], ['OPEN-01', 'OPEN-02', 'OPEN-03', 'OPEN-12', 'OPEN-18', 'OPEN-19', 'OPEN-56', 'OPEN-71']],
+    ['B02', 'list', '商品の一覧・検索結果', '7:648 / 43:619', '19:880 / 44:700', 'B01・ヘッダー', 'B03', [['カテゴリ', '?cat=biz'], ['絞り込み中', '?cat=biz&fmt=pdf&price=b'], ['検索結果', '?q=文章'], ['0件', '?q=文章 添削 個別&rate=4'], ['ランキング', '?kind=rank'], ['新着', '?kind=new'], ['特集', '?kind=feature'], ['分割払いの商品', '?pay=split'], ['行の表示', '?view=row'], ['2ページ目', '?p=2'], ['長文・画像なし', '?test=1&q=表示の確認用']], ['OPEN-11']],
+    ['B03', 'product', '商品ページ', '9:583 / 92:924 / 43:818', '19:1042 / 95:970 / 51:753', 'B01 B02 B04 B16', 'B07 B08 B13 B32', [['買い切り', '?id=p01'], ['未ログイン（ゲストでも買える）', '?as=guest&id=p01'], ['月額', '?id=p07'], ['分割払い', '?id=p32'], ['販売終了', '?id=p01&state=ended'], ['残りわずか（数量限定）', '?id=p29'], ['売り切れ', '?id=p30'], ['販売終了日あり', '?id=p12'], ['値上げの予告', '?id=p18'], ['レビューなし', '?id=p24'], ['長文', '?id=p98'], ['画像なし', '?id=p99'], ['商品なし', '?id=none']], ['OPEN-01', 'OPEN-02', 'OPEN-03', 'OPEN-12', 'OPEN-18', 'OPEN-19', 'OPEN-56', 'OPEN-71']],
     ['B04', 'seller', '販売者のページ', '65:1027', '65:1239', 'B01 B03', 'B03 B05 B32', [['通常', '?id=s01'], ['商品1点', '?id=s05']], ['OPEN-13']],
     ['B05', 'reviews', 'レビューから探す', '37:972', '47:881', 'B03 B04・メニュー', 'B03', [['通常', ''], ['商品ごと', '?id=p01'], ['★4以上', '?rate=4'], ['0件', '?id=p09']], ['OPEN-14']],
     ['B06', 'features', '特集', '37:782', '47:831', 'ヘッダー', 'B02', [['通常', '']], ['OPEN-15']]
@@ -86,7 +86,7 @@ window.SCREENS = [
     ['S30', 's-products', '販売を止める（ダイアログ）', '286:1646', '—', 'S02', 'S02', [['「停止する」を押して開く', '?as=member&seed=shop&kind=on']], []]
   ]],
   ['販売者：注文・売上・登録情報', [
-    ['S10', 's-orders', '注文・購入者', '16:741', '22:890', '左のメニュー S01', 'S17 S19', [['すべて', '?as=member&seed=shop'], ['入金待ち', '?as=member&seed=shop&st=wait'], ['紹介経由', '?as=member&seed=shop&st=aff'], ['あてはまるものなし', '?as=member&seed=shop&no=zzz'], ['0件', '?as=newseller']], ['OPEN-22']],
+    ['S10', 's-orders', '注文・購入者', '16:741', '22:890', '左のメニュー S01', 'S17 S19', [['すべて', '?as=member&seed=shop'], ['入金待ち', '?as=member&seed=shop&st=wait'], ['紹介経由', '?as=member&seed=shop&st=aff'], ['くわしい条件で絞り込み', '?as=member&seed=shop&per=q3&lim=over&min=1000'], ['あてはまるものなし', '?as=member&seed=shop&no=zzz'], ['0件', '?as=newseller']], ['OPEN-22']],
     ['S19', 's-order', '注文の詳細', '56:933', '56:1148', 'S10 S11 S17', 'S27 S29 B31', [['支払い済み（会員用ページの商品）', '?as=member&seed=shop'], ['支払い済み（ダウンロードの商品）', '?as=member&seed=shop&id=SH-20261216-000398'], ['紹介経由', '?as=member&seed=shop&id=SH-20261217-000098'], ['入金待ち', '?as=member&seed=shop&id=SH-20261216-000201'], ['返金済み', '?as=member&seed=shop&id=SH-20261212-000044'], ['注文なし', '?as=member&seed=shop&id=none']], ['OPEN-22']],
     ['S29', 's-order', '受取期限の延長（ダイアログ）', '286:1614', '—', 'S19', 'S19', [['「受取期限を延長する」を押して開く', '?as=member&seed=shop&id=SH-20261216-000398']], []],
     ['S17', 's-unpaid', '入金待ちの注文', '41:1226', '49:1105', 'S01 S10', 'S19', [['通常', '?as=member&seed=shop'], ['あてはまるものなし', '?as=member&seed=shop&no=zzz']], []],
@@ -99,7 +99,7 @@ window.SCREENS = [
     ['S36', 's-mails', 'メールの受け取り設定（販売者）', '—', '—', '左のメニュー', 'B24', [['通常', '?as=member&seed=shop']], ['OPEN-49']]
   ]],
   ['販売者：アフィリエイターとメッセージ', [
-    ['S22', 's-affiliates', 'アフィリエイター', '148:1422', '148:1689', '左のメニュー', 'S10 S23 S25', [['通常', '?as=member&seed=shop'], ['絞り込み中', '?as=member&seed=shop&item=p27'], ['0件', '?as=newseller']], ['OPEN-22']],
+    ['S22', 's-affiliates', 'アフィリエイター', '148:1422', '148:1689', '左のメニュー', 'S10 S23 S25', [['通常', '?as=member&seed=shop'], ['絞り込み中', '?as=member&seed=shop&item=p27'], ['紹介の設定を絞り込み中', '?as=member&seed=shop&pw=buyer'], ['0件', '?as=newseller']], ['OPEN-22']],
     ['S23', 's-affiliate', 'アフィリエイターの詳細', '175:1090', '175:1598', 'S22', 'S10 S24 S28', [['通常', '?as=member&seed=shop&id=a1'], ['見つからない', '?as=member&seed=shop&id=none']], ['OPEN-22']],
     ['S24', 's-special', '特別報酬を設定する', '175:1217', '175:1675', 'S23', 'S23', [['通常', '?as=member&seed=shop&id=a1&item=p01']], ['OPEN-24']],
     ['S25', 's-reward', '商品の紹介報酬を設定する', '175:1471', '175:1829', 'S22', 'S22', [['自動報酬UPあり', '?as=member&seed=shop&id=p01'], ['自動報酬UPなし', '?as=member&seed=shop&id=p27']], ['OPEN-24']],
@@ -129,7 +129,7 @@ window.SCREENS = [
   ]],
   ['アフィリエイター', [
     ['A01', 'a-home', 'ホーム', '17:638', '23:852 51:1104', 'B39 アカウント', 'A02 A03 A06 A14', [['通常', '?as=member&seed=aff'], ['はじめたばかり', '?as=newaff']], ['OPEN-32', 'OPEN-33', 'OPEN-34', 'OPEN-35']],
-    ['A02', 'a-find', '紹介する商品を探す', '17:739', '23:901', 'A01', 'A03 B03', [['通常', '?as=member&seed=aff'], ['すぐ紹介できるものだけ', '?as=member&easy=1'], ['くわしい条件', '?as=member&seed=aff&fmt=video,pdf&rmin=1000&pmax=30000&hide=1&term=w'], ['購入率の高い順', '?as=member&sort=cv'], ['10件ずつ', '?as=member&n=10&p=2'], ['0件', '?as=member&q=ない商品']], ['OPEN-61', 'OPEN-62']],
+    ['A02', 'a-find', '紹介する商品を探す', '17:739', '23:901', 'A01', 'A03 B03', [['通常', '?as=member&seed=aff'], ['購入した人だけの商品', '?as=member&seed=aff&who=buyer'], ['すぐ紹介できるものだけ', '?as=member&easy=1'], ['くわしい条件', '?as=member&seed=aff&fmt=video,pdf&rmin=1000&pmax=30000&hide=1&term=w'], ['購入率の高い順', '?as=member&sort=cv'], ['10件ずつ', '?as=member&n=10&p=2'], ['0件', '?as=member&q=ない商品']], ['OPEN-61', 'OPEN-62']],
     ['A03', 'a-link', '紹介リンクを作る（紹介中の商品・リンク）', '17:907', '23:984', 'A02 A01', 'A11 A04', [['紹介中の商品の一覧', '?as=member&seed=aff'], ['期間を指定した一覧', '?as=member&seed=aff&from=2026-11-01&to=2026-11-30'], ['リンクの画面', '?as=member&seed=aff&id=p01'], ['期間を指定したリンクの画面', '?as=member&seed=aff&id=p01&per=month'], ['画像が未登録の商品', '?as=member&id=p05'], ['特典がまだの商品（画像あり）', '?as=member&id=p07'], ['まだ作っていない商品', '?as=member&seed=aff&id=p08'], ['購入した人だけの商品', '?as=member&seed=aff&id=p15'], ['まだ紹介していない人', '?as=newaff'], ['ない商品', '?as=member&id=zz']], ['OPEN-36', 'OPEN-60', 'OPEN-61']],
     ['A04', 'a-results', '成果', '18:645', '23:1038', 'A01', 'A03 A05', [['今月', '?as=member&seed=aff'], ['先月', '?as=member&per=last'], ['過去3か月', '?as=member&per=q3'], ['全期間', '?as=member&per=all'], ['期間を指定', '?as=member&from=2026-12-01&to=2026-12-07'], ['商品ごと', '?as=member&view=item'], ['まだ成果がない人', '?as=newaff']], ['OPEN-33', 'OPEN-37']],
     ['A05', 'a-payments', '報酬・お支払い', '18:803', '23:1106', 'A01', 'A06 A09', [['振込先が未登録', '?as=member&seed=aff'], ['まだ報酬がない人', '?as=newaff']], ['OPEN-34', 'OPEN-37', 'OPEN-38']],
@@ -142,7 +142,7 @@ window.SCREENS = [
     ['A13', 'a-messages', 'メッセージ', '289:1408', '291:1714', 'A01', 'A14 A16 B31', [['受信', '?as=member&seed=aff'], ['送信履歴', '?as=member&kind=sent'], ['0件', '?as=newaff'], ['送信履歴が0件', '?as=newaff&kind=sent']], ['OPEN-63']],
     ['A14', 'a-message', 'メッセージを読む・返事', '289:1551', '291:1794', 'A13', 'A03', [['お知らせ', '?as=member&seed=aff&id=m1'], ['やりとり', '?as=member&seed=aff&id=g5'], ['Shelfyへの問い合わせ', '?as=member&seed=aff&id=h1'], ['ない', '?as=member&id=zz']], ['OPEN-41']],
     ['A17', 'a-consent', '保護者の同意書（18歳未満の方。販売者の画面と共通）', '460:1199 / 460:1395', '460:1564 / 460:1666', 'A15 A01 A05 A06', 'A01 A15', [['提出する', '?as=newaff&seed=minor'], ['確認待ち', '?as=newaff&seed=minorsent'], ['出し直し', '?as=newaff&seed=minorback']], ['OPEN-68', 'OPEN-69', 'OPEN-70']],
-    ['A15', 'a-identity', '本人確認の書類を出す', '—', '—', 'A06', 'A06 A17', [['まだ出していない', '?as=newaff'], ['18歳未満', '?as=newaff&seed=minor'], ['確認済み', '?as=member&seed=aff'], ['法人', '?as=newaff&who=corp']], ['OPEN-39', 'OPEN-72']],
+    ['A15', 'a-identity', '本人確認の書類を出す', '—', '—', 'A06', 'A06 A17', [['まだ出していない', '?as=newaff'], ['出したあと（確認中）', '?as=newaff&seed=idn'], ['18歳未満', '?as=newaff&seed=minor'], ['確認済み', '?as=member&seed=aff'], ['法人', '?as=newaff&who=corp']], ['OPEN-39', 'OPEN-72']],
     ['A16', 'a-message-new', '販売者に送る', '—', '—', 'A13', 'A13', [['通常', '?as=member&seed=aff'], ['紹介中の商品なし', '?as=newaff']], []]
   ]]
 ];

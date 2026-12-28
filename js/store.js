@@ -131,7 +131,7 @@ window.Store = (function () {
     if (as === 'new') set({ seller: false, aff: false, bmNew: {} });
     if (as === 'newseller') { become('new'); set({ seller: true, selNew: {}, bmNew: {} }); }
     if (as === 'newaff') { become('new'); set({ aff: true, afNew: {}, selNew: {}, bmNew: {} }); }
-    if (seed === 'shop') set({ sel: {}, bm: {} });
+    if (seed === 'shop') set({ sel: {}, bm: { asked: get().bm.asked || [] } });      // 販売者に送った質問は、画面一覧から販売者の画面を開き直しても残す
     if (seed === 'aff') set({ sel: {}, af: {}, bm: {} });
     if (seed === 'zero') set({ orders: [], gOrders: [], cart: [], checkout: null });
     if (/^g(checkout|card|done|wait)$/.test(seed)) {        // ゲスト購入
@@ -140,6 +140,7 @@ window.Store = (function () {
     }
     if (/^minor/.test(seed)) bm({ minor: { minor: 'need', minorsent: 'sent', minorback: 'back', minorok: 'ok' }[seed] });   // 18歳未満
     if (/^minor/.test(seed)) (as === 'newaff' ? af : sel)({ idn: 1 });
+    if (seed === 'idn') (as === 'newaff' ? af : sel)({ idn: 1 });      // 本人確認の書類を出したあと
     if (seed === 'cartout') set({ cart: ['p01', 'p30'], checkout: null });
     if (seed === 'cart') set({ cart: ['p01', 'p02'], checkout: null });
     if (seed === 'checkout') set({ cart: ['p01', 'p02'], checkout: { src: 'cart', items: ['p01', 'p02'], method: 'card', agree: false } });

@@ -6,8 +6,9 @@
 
   // 1. ?as= と ?seed= で状態を整え、URLからは消す（再読込で同じ準備をくり返さない）
   const u0 = q();
-  if (u0.has('as') || u0.has('seed')) {
-    Store.prepare(u0.get('as'), u0.get('seed')); u0.delete('as'); u0.delete('seed');
+  if (u0.has('as') || u0.has('seed') || u0.has('fail')) {
+    Store.prepare(u0.get('as'), u0.get('seed')); if (u0.has('fail')) Store.set({ fail: ['net', 'login', 'card'].includes(u0.get('fail')) ? u0.get('fail') : '' });
+    u0.delete('as'); u0.delete('seed'); u0.delete('fail');
     history.replaceState(null, '', location.pathname.split('/').pop() + (u0.toString() ? '?' + u0 : '') + location.hash);
   }
   // 役割の枠で開く画面（お問い合わせ・お知らせ・通知）
@@ -98,7 +99,7 @@
   const checkout = (src, items) => { Store.set({ checkout: { src, items, method: 'card', agree: false } }); go(url(Store.get().user ? 'payment' : 'auth')); };
   const toggle = (k, id) => { const l = Store.get()[k], on = l.includes(id); Store.set({ [k]: on ? l.filter(x => x !== id) : [id].concat(l) }); return !on; };
   const rerender = (keep) => { const y = scrollY; render(); scrollTo(0, y); if (keep) { const e = $(keep); if (e) e.focus({ preventScroll: true }); } };
-  const spCond = () => { const c = Object.assign(listCond(), { sub: [], fmt: [], price: [], rate: '', p: '', upto: '' }); $$('#d-filter input:checked').forEach(i => { if (i.dataset.k === 'rate') c.rate = i.value; else c[i.dataset.k].push(i.value); }); return c; };
+  const spCond = () => { const c = Object.assign(listCond(), { sub: [], fmt: [], price: [], pay: [], rate: '', p: '', upto: '' }); $$('#d-filter input:checked').forEach(i => { if (i.dataset.k === 'rate') c.rate = i.value; else c[i.dataset.k].push(i.value); }); return c; };
 
   const ACT = {
     open: el => document.getElementById(el.dataset.for).showModal(),

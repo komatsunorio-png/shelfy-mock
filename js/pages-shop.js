@@ -23,20 +23,20 @@
   } };
 
   /* B02 一覧（カテゴリ・検索・ランキング・新着・特集）*/
-  const SIZE = 12;
+  const SIZE = 12, PAYS = { once: '1回払い（買い切り）', split: '分割払い', month: '毎月払い（月額）' }, payOf = p => p.billing === 'month' ? 'month' : p.times ? 'split' : p.price ? 'once' : '';
   const SORT = { rec: 'おすすめ', rank: '売れ筋', new: '新着', rate: '評価が高い', low: '価格が安い' };
   const SORTER = { rec: null, rank: byRank, new: byNew, rate: (a, b) => b.rate - a.rate, low: (a, b) => a.price - b.price };
   function cond() {
     const g = q(), arr = k => (g.get(k) || '').split(',').filter(Boolean);
     const kind = ['rank', 'new', 'feature'].includes(g.get('kind')) ? g.get('kind') : '';
     return { kind, cat: DATA.cats[g.get('cat')] ? g.get('cat') : '', sub: arr('sub'), fmt: arr('fmt').filter(x => DATA.formats[x]), price: arr('price').filter(x => DATA.prices[x]),
-      rate: ['3', '4'].includes(g.get('rate')) ? g.get('rate') : '', q: (g.get('q') || '').slice(0, 80), sort: SORT[g.get('sort')] ? g.get('sort') : '', p: Math.max(1, parseInt(g.get('p'), 10) || 1),
+      pay: arr('pay').filter(x => PAYS[x]), rate: ['3', '4'].includes(g.get('rate')) ? g.get('rate') : '', q: (g.get('q') || '').slice(0, 80), sort: SORT[g.get('sort')] ? g.get('sort') : '', p: Math.max(1, parseInt(g.get('p'), 10) || 1),
       view: g.get('view') === 'row' ? 'row' : '', upto: g.get('upto') === '1' ? '1' : '', test: g.get('test') === '1' ? '1' : '' };
   }
   function find(c) {
     const words = c.q.toLowerCase().split(/[\s　]+/).filter(Boolean);
     const r = all().filter(p => (!c.cat || p.cat === c.cat) && (!c.sub.length || c.sub.includes(p.sub)) && (!c.fmt.length || c.fmt.includes(p.format)) &&
-      (!c.price.length || c.price.some(k => p.price >= DATA.prices[k][1] && p.price <= DATA.prices[k][2])) && (!c.rate || p.rate >= +c.rate) &&
+      (!c.price.length || c.price.some(k => p.price >= DATA.prices[k][1] && p.price <= DATA.prices[k][2])) && (!c.pay.length || c.pay.includes(payOf(p))) && (!c.rate || p.rate >= +c.rate) &&
       (c.kind !== 'feature' || ['p06', 'p01', 'p03', 'p10', 'p14', 'p15', 'p11', 'p23'].includes(p.id)) &&
       words.every(w => (p.name + DATA.sellers[p.seller].name + p.id + p.sub).toLowerCase().includes(w)));
     const s = SORTER[c.sort || (c.kind === 'rank' ? 'rank' : c.kind === 'new' ? 'new' : 'rec')];
@@ -52,13 +52,14 @@
     return (c.cat ? g('小カテゴリ', DATA.cats[c.cat].subs.map(s => box('sub', s, s))) : '') +
       g('形式', Object.entries(DATA.formatLong).map(([k, t]) => box('fmt', k, t))) +
       g('価格', Object.entries(DATA.prices).map(([k, v]) => box('price', k, v[0]))) +
+      g('お支払いの回数', Object.entries(PAYS).map(([k, t]) => box('pay', k, t))) +
       g('評価', [box('rate', '4', '★4以上'), box('rate', '3', '★3以上')]);
   }
   P.list = { title: '商品の一覧', render() {
     const c = cond(), r = find(c), pages = Math.max(1, Math.ceil(r.length / SIZE)), p = Math.min(c.p, pages);
     const name = c.q ? `「${c.q}」の検索結果` : c.cat ? DATA.cats[c.cat].name : { rank: 'ランキング', new: '新着', feature: '特集：1日15分から始める、新しい習慣。' }[c.kind] || 'すべての商品';
-    const chips = c.sub.map(s => [s, { sub: c.sub.filter(x => x !== s) }]).concat(c.fmt.map(f => [DATA.formats[f], { fmt: c.fmt.filter(x => x !== f) }]), c.price.map(k => [DATA.prices[k][0], { price: c.price.filter(x => x !== k) }]), c.rate ? [['★' + c.rate + '以上', { rate: '' }]] : []);
-    const clear = listUrl(c, { sub: '', fmt: '', price: '', rate: '' });
+    const chips = c.sub.map(s => [s, { sub: c.sub.filter(x => x !== s) }]).concat(c.fmt.map(f => [DATA.formats[f], { fmt: c.fmt.filter(x => x !== f) }]), c.price.map(k => [DATA.prices[k][0], { price: c.price.filter(x => x !== k) }]), c.pay.map(k => [PAYS[k], { pay: c.pay.filter(x => x !== k) }]), c.rate ? [['★' + c.rate + '以上', { rate: '' }]] : []);
+    const clear = listUrl(c, { sub: '', fmt: '', price: '', pay: '', rate: '' });
     const show = r.slice(c.upto ? 0 : (p - 1) * SIZE, p * SIZE);
     const crumb = [['トップ', 'top.html']].concat(c.kind === 'feature' ? [['特集', url('features')]] : [], [[c.q ? '検索結果' : name]]);
     const headline = `<div class="p-list__top"><h1>${esc(name)}</h1><span data-testid="count">${r.length}件</span></div>`;
@@ -98,7 +99,7 @@
       <div class="p-item">
       <div class="p-item__face">
         <div class="p-item__head"><p class="p-item__kind"><b>${DATA.formats[p.format]}</b>${vol}</p><h1>${esc(p.name)}</h1><p class="p-item__lead">${esc(p.lead)}</p>
-          <p class="p-item__meta"><a href="${url('seller', { id: p.seller })}">${esc(s.name)}</a><small>本人確認済み</small>${p.reviews ? `<a class="p-item__rate" href="#reviews">★ ${p.rate.toFixed(1)}（${yen(p.reviews)}件）</a>` : '<span>レビューはまだありません</span>'}<span>${p.format === 'video' ? '受講者' : '購入者'} ${yen(p.buyers)}人</span></p>
+          <p class="p-item__meta"><a href="${url('seller', { id: p.seller })}">${esc(s.name)}</a><small>本人確認済み</small>${p.reviews ? `<a class="p-item__rate" href="#reviews">★ ${p.rate.toFixed(1)}（${yen(p.reviews)}件）</a>` : '<span>レビューはまだありません</span>'}</p>
           <p><a class="c-more" href="${url('contact', { to: 'seller', id: p.id })}">この商品について販売者に聞く　›</a></p></div>
         <div class="p-item__pic">${cover(p, { plate: true })}</div></div>
       <aside class="p-buy" id="buy" aria-label="購入" tabindex="-1">
@@ -108,7 +109,7 @@
         <p class="p-buy__pay"><span>お支払い方法</span>クレジットカード${month || p.times ? '' : ' ほか'}${tbd('お支払い方法は決済方式の決定後に反映')}</p>
         ${p.times ? '<p class="p-buy__note">総額を分けて、毎月自動でお支払いします。途中で解約はできません。</p>' : ''}
         ${month ? '<p class="p-buy__note">毎月自動でお支払いが続きます。解約はマイページからでき、次回の更新日で止まります。</p>' : ''}
-        <div class="p-buy__btns">${buy}</div>${(month || p.times) && !ended ? `<p class="u-note">${month ? '月額' : '分割払い'}の商品はカートに入りません。ほかの商品とは別に、この商品だけで手続きします。</p>` : ''}
+        <div class="p-buy__btns">${buy}</div>${ended || Store.get().user ? '' : `<p class="p-buy__guest" data-testid="guest-ok">${month || p.times ? '<b>会員登録が必要です</b>毎月のお支払いがあるため、登録（無料）してから購入します' : '<b>会員登録なしでも買えます</b>「購入する」のあと、「ゲストとして進む」を選べます'}</p>`}${(month || p.times) && !ended ? `<p class="u-note">${month ? '月額' : '分割払い'}の商品はカートに入りません。ほかの商品とは別に、この商品だけで手続きします。</p>` : ''}
         <button type="button" class="c-fav" data-action="fav" data-id="${p.id}" aria-pressed="${fav}" data-testid="fav"><i aria-hidden="true">${fav ? '♥' : '♡'}</i><span>${fav ? 'お気に入りに入っています' : 'お気に入りに入れる'}</span></button>
         <p class="u-note">マイページの「お気に入り」に保存されます。</p>
         <h2>この商品の中身</h2>${dl(spec)}</aside>

@@ -42,7 +42,7 @@ window.UI = (function () {
   /* --- 商品 --- */
   // 月額は単位を金額と一体にする（G案）。kind を渡すと「買い切り」も付ける
   function price(p, size, kind) {
-    const body = p.billing === 'free' ? '<b class="c-price__free">無料</b>' : `<b class="c-price__n">${p.billing === 'month' ? '月額' : ''}¥${yen(p.price)}</b>${p.times ? `<small>${p.times}回払い</small>` : kind && p.billing === 'once' ? '<small>買い切り</small>' : ''}`;
+    const body = p.billing === 'free' ? '<b class="c-price__free">無料</b>' : `<b class="c-price__n">${p.billing === 'month' ? '月額' : ''}¥${yen(p.price)}</b>${p.times ? `<small>${kind ? '総額' : p.times + '回払い'}</small>` : kind && p.billing === 'once' ? '<small>買い切り</small>' : ''}`;
     return `<span class="c-price${size ? ' c-price--' + size : ''}">${body}</span>`;
   }
   const taxNote = p => p.billing === 'month' ? '税込　／　毎月のお支払い' : p.billing === 'free' ? '' : p.times ? `税込（総額）　／　${p.times}回に分けて毎月お支払い` : '税込　／　買い切り';
@@ -68,7 +68,7 @@ window.UI = (function () {
         <a class="c-item__a" id="${key}" data-remember href="${esc(productUrl(p, o.from === false ? '' : here() + '#' + key))}">
           <span class="c-item__pic">${cover(p)}${o.rank ? `<span class="c-rank"><span class="u-sr">第</span>${o.rank}<span class="u-sr">位</span></span>` : ''}</span>
           ${tag(p)}<span class="c-item__name" title="${esc(p.name)}">${esc(p.name)}</span></a>
-        <p class="c-item__by">${esc(s.name)}${limText(p.id).length ? `<b class="c-item__lim">${limText(p.id).join('　｜　')}</b>` : ''}</p>
+        <p class="c-item__by">${esc(s.name)}${p.times ? `<b class="c-item__lim">分割払い（${p.times}回）</b>` : ''}${limText(p.id).length ? `<b class="c-item__lim">${limText(p.id).join('　｜　')}</b>` : ''}</p>
         <p class="c-item__foot">${price(p, '', 1)}${rate(p)}</p>${o.extra || ''}
       </article>`;
     }

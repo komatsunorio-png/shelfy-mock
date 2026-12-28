@@ -59,25 +59,86 @@ window.CHECKS = [
   ['全体', [
     ['c1', '買った人と販売者がやりとりする', 'contact.html?as=member&seed=shop&to=seller&id=p01', ['販売者に聞いた内容が、マイページの「メッセージ」に残る', '販売者の画面に切り替えると、同じ質問が届いている', '販売者が返事をすると、購入者が通知で気づける']],
     ['c2', '3つの使い方を切り替える', 'mypage.html?as=member&seed=shop', ['名前のメニューから、購入者・販売者・アフィリエイターを切り替えられる', 'いまどの画面を使っているかがわかる', '通知の件数と一覧が、使い方ごとに出る']],
-    ['c3', 'うまくいかないとき', 'login.html?as=guest', ['入力をまちがえたとき、どこを直せばよいかがわかる', 'ログインに失敗したとき、次にすることがわかる（黒い帯の「わざと失敗させる」）', '通信に失敗しても、入力した内容が残り、やり直せる', 'カードが使えないとき、別の支払い方法を選べる']],
+    ['c3', 'うまくいかないとき', 'login.html?as=guest', ['ログインに失敗したとき、次にすることがわかる（黒い帯の「わざと失敗させる」）', '通信に失敗しても、入力した内容が残り、やり直せる', 'カードが使えないとき、別の支払い方法を選べる']],
     ['c4', 'スマホで見る', 'top.html?as=guest&seed=zero', ['左から出るメニューで、行きたい画面へ行ける', '商品を絞り込める', '商品ページから購入完了まで進める', '販売者・アフィリエイターの画面も、文字や表がはみ出さない']],
-    ['c5', 'どの使い方からもShelfyに相談する', 'contact.html?as=member&seed=shop&by=seller', ['販売者の画面から開くと、審査や売上についての相談を選べる', 'アフィリエイターの画面から開くと、報酬や紹介のルールについての相談を選べる', '送ったあと、返事がいつ・どこに届くかがわかる', '運営からのお知らせを、使い方ごとに見られる']]
+    ['c5', 'どの使い方からもShelfyに相談する', 'contact.html?as=member&seed=shop&by=seller', ['販売者の画面から開くと、審査や売上についての相談を選べる', 'アフィリエイターの画面から開くと、報酬や紹介のルールについての相談を選べる', '送ったあと、返事がいつ・どこに届くかがわかる', '運営からのお知らせを、使い方ごとに見られる']],
+    ['c6', '入力をまちがえたとき、どこを直せばよいかがわかる（画面ごと）', 'login.html?as=guest&seed=zero', ['ログイン：直すところがわかる', '新規会員登録：直すところがわかる', 'お支払い（ゲストのお客様情報）：直すところがわかる', 'お問い合わせ：直すところがわかる', 'レビューを書く：直すところがわかる', '商品登録：足りない項目がわかる', '販売者情報・特商法の表記：直すところがわかる', '本人確認と振込口座（販売者）：直すところがわかる', '本人確認の書類（アフィリエイター）：直すところがわかる', '特典を登録する（アフィリエイター）：直すところがわかる']]
   ]]
 ];
+
+/* 項目ごとの「見る画面」と「確かめ方」。上の項目と同じ順に並べる（項目の文は変えないので、付けたチェックは残る）。
+   '画面.html?…' だけ、または ['画面.html?…', '確かめ方']。as= や seed= のない画面は、前の操作の続きから見る。 */
+window.CHECK_AT = {
+  b1: [['top.html?as=guest&seed=zero', '商品を押して、商品ページを開きます'], ['product.html?as=guest&seed=zero&id=p01', '「購入する」→ 新規会員登録 → 確認のメール → お支払いの順に進みます'], 'payment.html?as=new&seed=checkout', 'confirm.html?as=member&seed=checkout', 'complete.html?as=member&seed=done'],
+  b2: [['product.html?as=guest&seed=zero&id=p01', 'ログインしていないときだけ、購入ボタンの下に「会員登録なしでも買えます」と出ます。1回払いの有料商品は、すべてゲストで買えます（月額と分割払いは買えません）'], 'payment.html?as=guest&seed=gcheckout', ['complete.html?as=guest&seed=gdone', '「メールのリンク」にあたるボタンを押します'], ['guest-order.html?as=guest&seed=gdone', '下のほうの会員登録の案内から進みます'], 'guest-link.html?as=guest&seed=zero'],
+  b3: ['list.html?as=member&seed=zero&cat=biz', 'list.html?as=member&seed=zero&cat=biz&fmt=pdf', 'cart.html?as=member&seed=cart', 'cart.html?as=member&seed=cart', ['cart.html?as=member&seed=cart', '注文したあと、マイページの「購入履歴・領収書」を開きます']],
+  b4: ['confirm.html?as=member&seed=checkout', 'confirm.html?as=member&seed=checkout', 'confirm.html?as=member&seed=checkout', ['confirm.html?as=member&seed=checkout', '「お支払い方法」の「変更する」から進みます'], 'confirm.html?as=member&seed=checkout'],
+  b5: ['product.html?as=member&seed=zero&id=p07', 'payment.html?as=member&seed=sub', 'subscriptions.html?as=member&seed=active', 'subscriptions.html?as=member&seed=active'],
+  b6: [['product.html?as=member&seed=zero&id=p32', '商品の一覧では「分割払い（回数）」と出ます。一覧の絞り込み「お支払いの回数」で、分割払いだけを出せます（list.html?pay=split）'], 'confirm.html?as=member&seed=split', 'subscriptions.html?as=member&seed=paying'],
+  b7: ['mypage.html?as=member&seed=wait', 'pay-info.html?as=member&seed=wait', 'library.html?as=member&seed=wait'],
+  b8: ['receive.html?as=member&seed=done&id=p01', 'receive.html?as=member&seed=done&id=p02', 'orders.html?as=member&seed=done', 'review-write.html?as=member&seed=done&id=p01'],
+  b9: ['mypage.html?as=member&seed=done', 'mypage.html?as=member&seed=done', 'account.html?as=member', 'mail-settings.html?as=member', ['account.html?as=member', '場所は、この画面のいちばん下の「退会する」です。押した先の画面に、退会の前に済ませること（月額の解約、分割払いの残りなど）が出ます。残っている間は、退会のボタンを押せません']],
+  b10: ['support.html?as=guest', 'contact.html?as=guest', 'contact.html?as=guest&to=seller&id=p01', ['refund.html', '条件は「返金の条件」の表（形式ごとの日数など）で確かめます。相談のしかたは、同じ画面の申し込みの流れと「返金を申し込む」です']],
+  b11: ['login.html?as=guest&seed=zero', 'password-new.html', 'password-new.html'],
+  b12: ['top.html?as=member&seed=zero', 'reviews.html', 'seller.html?id=s01', 'favorites.html?as=member'],
+  b13: ['receive.html?as=member&id=p06', 'receive.html?as=member&id=p03', 'receive.html?as=member&id=p07', ['receive.html?as=member&seed=done&id=p02&state=expired', '「販売者に延長を相談する」を押します'], 'benefits.html?as=member'],
+  b14: ['card-update.html?as=member&state=failed', 'card-update.html?as=member&state=failed', 'card-update.html?as=member&state=failed'],
+  b15: ['offer.html?as=guest&seed=zero', 'offer.html?as=guest&seed=zero', 'unsubscribe.html'],
+  b16: ['product.html?as=guest&seed=zero&id=p01', 'disclosure.html?id=p01', 'disclosure-info.html'],
+  b17: ['guide.html?as=guest', ['about-selling.html?as=new', 'アフィリエイターの方へは、ページの下の案内から開きます'], ['guide.html?as=guest', 'どの画面でも、いちばん下に並んでいます'], 'news.html', 'not-found.html'],
+  b18: ['product.html?as=member&seed=zero&id=p29', 'product.html?as=member&seed=zero&id=p30', ['product.html?as=member&seed=zero&id=p12', '値上げの日は、product.html?id=p18 で見られます'], 'cart.html?as=member&seed=cartout'],
+  b19: ['mypage.html?as=member&seed=failed', 'subscriptions.html?as=member&seed=failed', 'card-update.html?as=member&seed=failed&state=failed', 'subscriptions.html?as=member&seed=paused'],
+  s1: ['start-seller.html?as=new&seed=zero', 's-home.html?as=newseller', 's-profile.html?as=newseller', 's-identity.html?as=newseller', 's-edit-basic.html?as=member&seed=shop', 's-preview.html?as=member&seed=shop&id=p01', ['s-edit-check.html?as=member&seed=shop&id=p27', '審査に出したあと、左のメニューの「審査の状況」を開きます']],
+  s2: ['s-identity.html?as=newseller', 's-consent.html?as=newseller&seed=minor', ['s-consent.html?as=newseller&seed=minorsent', '同意書を出したあとの画面です。「確認の状況」が「確認中」になり、「確認を待っている間」に、できることと、まだできないこと（販売・報酬の受け取り）が出ます']],
+  s3: ['s-home.html?as=member&seed=shop', 's-review.html?as=member&seed=shop', ['s-orders.html?as=member&seed=shop', '「くわしい条件」を開くと、商品番号・支払い方法・金額・アフィリエイター・受取期限・購入の回数でも絞り込めます'], ['s-orders.html?as=member&seed=shop', '「受取期限」の列の「延ばす」→ 注文の詳細の「受取期限を延長する（＋14日）」を押します。ダウンロードの商品だけに出ます'], 's-messages.html?as=member&seed=shop'],
+  s4: ['s-products.html?as=member&seed=shop&kind=on', ['product.html?id=p01', '「売れる文章の書き方講座」を止めてから開きます。止めると、検索・一覧・ランキングにも出なくなります'], 's-products.html?kind=stop'],
+  s5: ['s-sales.html?as=member&seed=shop', 's-sales.html?as=member&seed=shop', 's-payout.html?as=member&seed=shop&m=2026-11'],
+  s6: ['s-affiliates.html?as=member&seed=shop', 's-special.html?as=member&seed=shop&id=a1&item=p01', 's-reward.html?as=member&seed=shop&id=p01', ['s-affiliates.html?as=member&seed=shop', '全員へは右上の「メッセージを送る」、1人へは表の「メッセージを送る」から送ります']],
+  s7: ['s-offers.html?as=member&seed=shop', 's-benefits.html?as=member&seed=shop', ['s-ads.html?as=member&seed=shop', '「広告を出すまでの流れ」を読んで、「広告を申し込む」から進みます。枠と料金は仮のものです']],
+  s8: ['s-unpaid.html?as=member&seed=shop', 's-unpaid.html?as=member&seed=shop', 's-order.html?as=member&seed=shop', 's-orders.html?as=member&seed=shop'],
+  s9: ['s-edit-price.html?as=member&seed=shop&id=m4', 's-edit-price.html?as=member&seed=shop&id=p28', 's-edit-price.html?as=member&seed=shop&id=p01', ['s-edit-price.html?as=member&seed=shop&id=m4', '下書き保存のあと、「商品」の「下書き」から続きを開きます']],
+  s10: ['s-fix.html?as=member&seed=shop', 's-fix.html?as=member&seed=shop', 's-fix.html?as=member&seed=shop', 's-fix.html?as=member&seed=shop'],
+  s11: ['s-profile.html?as=member&seed=shop', 's-profile.html?as=member&seed=shop', 's-profile.html?as=member&seed=shop'],
+  s12: ['s-identity.html?as=member&seed=shop', 's-transfer.html?as=member&seed=shop', 's-mails.html?as=member&seed=shop', 's-profile.html?as=member&seed=shop'],
+  s13: [['s-affiliates.html?as=member&seed=shop#set', '「商品ごとの紹介の設定」で変えます。商品・紹介できる人・報酬額・報酬率で絞り込めます'], 's-affiliates.html?as=member&seed=shop', 's-offers.html?as=member&seed=shop', 's-offers.html?as=member&seed=shop'],
+  s14: ['s-products.html?as=member&seed=shop', 's-home.html?as=member&seed=shop', 's-edit-price.html?as=member&seed=shop&id=p29', 's-edit-check.html?as=member&seed=shop&id=p29'],
+  s15: ['s-identity.html?as=newseller', 's-identity.html?as=newseller&who=corp', ['s-identity.html?as=newseller&who=corp', '書類を選ばずに「保存して審査に出す」を押します']],
+  s16: ['s-offer-edit.html?as=member&seed=shop', 's-offer-people.html?as=member&seed=shop&id=o1', 's-offer-people.html?as=member&seed=shop&id=o1&st=open', 's-offer-people.html?as=member&seed=shop&id=o1&st=ng', 'offer.html?id=o3'],
+  a1: ['start-affiliate.html?as=new&seed=zero', 'a-home.html?as=newaff', 'a-find.html?as=newaff', 'a-profile.html?as=newaff', 'a-identity.html?as=newaff'],
+  a2: ['a-find.html?as=member&seed=aff', 'a-find.html?as=member&seed=aff', 'a-find.html?as=member&seed=aff', ['a-find.html?as=member&seed=aff&who=buyer', '商品名の上に「購入した人だけ」の印が付きます。「くわしい条件」の「紹介できる人」で、その商品だけを出せます。まだ買っていない商品は、リンクを作るボタンの代わりに「購入すると紹介できます」と出ます']],
+  a3: ['a-home.html?as=member&seed=aff', 'a-results.html?as=member&seed=aff', 'a-results.html?as=member&seed=aff', 'a-payout.html?as=member&seed=aff&m=2026-11'],
+  a4: ['a-gift.html?as=member&seed=aff&id=p05', ['a-link.html?as=member&seed=aff&id=p01', '特典を登録すると、すぐに発行されます。この画面の「特典付きリンク」に出ます'], 'a-link.html?as=member&seed=aff&id=p01'],
+  a5: ['a-messages.html?as=member&seed=aff', 'a-message.html?as=member&seed=aff&id=g5', 'a-messages.html?as=member&seed=aff&kind=sent', 'a-profile.html?as=member&seed=aff'],
+  a6: ['a-offers.html?as=member&seed=aff', 'a-offers.html?as=member&seed=aff', 'a-link.html?as=member&seed=aff&id=p01', 'a-link.html?as=member&seed=aff&id=p01'],
+  a7: ['a-invite.html?as=member&seed=aff', 'a-invite.html?as=member&seed=aff', 'a-invite.html?as=member&seed=aff'],
+  a8: ['a-payout.html?as=member&seed=aff&m=2026-11', 'a-payout.html?as=member&seed=aff&m=2026-10', 'a-payments.html?as=member&seed=aff', 'a-transfer.html?as=member&seed=aff', 'a-profile.html?as=member&seed=aff&edit=mails'],
+  a9: ['a-identity.html?as=newaff', 'a-consent.html?as=newaff&seed=minorsent', 'a-consent.html?as=newaff&seed=minorback'],
+  a10: ['a-identity.html?as=newaff&who=corp', ['a-identity.html?as=newaff&seed=idn', '見出しが「書類を受け付けました」に変わり、いまどの段階かが出ます。ホームにも「確認しています」と出ます']],
+  c1: [['contact.html?as=member&seed=shop&to=seller&id=p01', '質問を送ってから、マイページの「メッセージ」を開きます'], ['s-messages.html', '上の質問を送ったあとに開きます。モックで切り替えられる販売者は「山田コンテンツ」だけなので、ほかの販売者の商品への質問や、ログインせずに送った質問は、ここには届きません'], ['s-messages.html', '質問を開いて返事を送り、名前のメニューから購入者に切り替えて「通知」を押します']],
+  c2: ['mypage.html?as=member&seed=shop', 'mypage.html?as=member&seed=shop', 'notices.html?as=member&seed=shop'],
+  c3: [['login.html?as=guest&fail=login', 'メールとパスワードを入れて「ログイン」を押すと、わざと失敗します'], ['contact.html?as=member&seed=zero&fail=net', '入力して送ると、わざと「通信できませんでした」になります。入力が残っていることを見てから、「もう一度試す」を押します。ほかの画面では、上の黒い帯の「わざと失敗させる」を「通信の失敗」にします'], ['confirm.html?as=member&seed=checkout&fail=card', '注文を確定すると、わざと「カードが使えない」になり、お支払いの画面に戻ります。そこで別のカードか、ほかの支払い方法を選びます']],
+  c4: [['top.html?as=guest&seed=zero', 'スマホで開くか、ブラウザの幅をせまくします'], 'list.html?cat=biz', 'product.html?as=guest&seed=zero&id=p01', 's-home.html?as=member&seed=shop'],
+  c5: ['contact.html?as=member&seed=shop&by=seller', 'contact.html?as=member&seed=aff&by=aff', 'contact.html?as=member&seed=shop&by=seller', 'news.html?as=member&by=seller&kind=販売者向け'],
+  c6: [['login.html?as=guest&seed=zero', '空のまま「ログイン」を押します'], ['register.html?as=guest&seed=zero', '空のまま進むボタンを押します'], ['payment.html?as=guest&seed=gcheckout', 'お名前とメールアドレスを空のまま進みます'], ['contact.html?as=guest', '空のまま送ります'], ['review-write.html?as=member&seed=done&id=p01', '空のまま送ります'], ['s-edit-check.html?as=member&seed=shop&id=m1', '足りない項目の一覧から、その入力欄へ進めます'], ['s-profile.html?as=newseller', '空のまま保存します'], ['s-identity.html?as=newseller', '書類を選ばず、空のまま出します'], ['a-identity.html?as=newaff', '書類を選ばず、空のまま出します'], ['a-gift.html?as=member&seed=aff&id=p05', '空のまま登録します']]
+};
 
 /* 一覧の表示と、チェックの保存 */
 window.CheckList = (function () {
   const KEY = 'shelfy-mock-check', all = CHECKS.flatMap(g => g[1]);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 「見る画面」の名前は、画面の一覧（screens.js）から引く
+  const nameOf = u => { const f = u.split('.html')[0], l = SCREENS.flatMap(g => g[1]).filter(s => s[1] === f); return (f === 'contact' && /to=seller/.test(u) ? l[1] : l[0] || ['', '', f])[2]; };
+  const at = (id, n) => { const x = (CHECK_AT[id] || [])[n]; if (!x) return ''; const [u, how] = Array.isArray(x) ? x : [x]; return `<p class="k-at">見る画面：<a href="${esc(u)}" target="_blank" rel="noopener">${esc(nameOf(u))} ↗</a></p>${how ? `<p class="k-how" id="how-${id}-${n}">${esc(how)}</p>` : ''}`; };
   let on = new Set(), saved = true, box;
   function load() { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); on = new Set(Array.isArray(v) ? v : []); } catch (e) { on = new Set(); } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify([...on])); saved = true; } catch (e) { saved = false; } }
   const html = () => `<section class="k-check" id="checks"><h2>チェックフロー</h2>
     <p>上から順に試して、確かめたらチェックを付けてください。流れの名前を押すと、はじめの画面が別のタブで開きます。</p>
+    <p>項目ごとの「見る画面」を押すと、その項目を確かめられる状態で開きます。確かめ方がわかりにくい項目には、手順を添えています。</p>
     <p>チェックは<b>このパソコンの、いま使っているブラウザの中だけ</b>に残ります。ほかの人には見えず、別のブラウザやパソコンには引き継がれません。</p>
     <p class="k-check__warn" role="alert" hidden>このブラウザの設定では、チェックを保存できません。画面を閉じると消えます。</p>
     <div class="k-check__bar"><p role="status"></p><progress max="1" value="0" aria-label="チェックした割合"></progress><label><input type="checkbox" data-left>残りだけ表示する</label><button type="button" data-clear>チェックをすべて外す</button></div>
-    ${CHECKS.map(([g, l]) => `<div class="k-check__g"><h3>${g}</h3><ul class="k-check__l">${l.map(([id, t, u, s]) => `<li data-flow="${id}"><div class="k-check__h"><input type="checkbox" data-all="${id}" aria-label="「${esc(t)}」をすべてチェックする"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a><span data-n></span></div><ul>${s.map(x => `<li><label><input type="checkbox" value="${esc(id + '|' + x)}"><span>${esc(x)}</span></label></li>`).join('')}</ul></li>`).join('')}</ul></div>`).join('')}
+    ${CHECKS.map(([g, l]) => `<div class="k-check__g"><h3>${g}</h3><ul class="k-check__l">${l.map(([id, t, u, s]) => `<li data-flow="${id}"><div class="k-check__h"><input type="checkbox" data-all="${id}" aria-label="「${esc(t)}」をすべてチェックする"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a><span data-n></span></div><ul>${s.map((x, n) => `<li>${at(id, n)}<label><input type="checkbox" value="${esc(id + '|' + x)}"${Array.isArray((CHECK_AT[id] || [])[n]) ? ` aria-describedby="how-${id}-${n}"` : ''}><span>${esc(x)}</span></label></li>`).join('')}</ul></li>`).join('')}</ul></div>`).join('')}
     <p class="k-check__done" hidden>残っている項目はありません。</p></section>`;
   function paint() {
     let n = 0, sum = 0; const left = box.querySelector('[data-left]').checked;

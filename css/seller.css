@@ -73,3 +73,6 @@ form[data-submit=s-people] .c-btns{margin-top:var(--s4)}form[data-submit=s-peopl
 /* 役割の枠で開く、お問い合わせ・お知らせ・通知 */
 .app--seller .c-crumbs{display:none}.l-seller__main .l-wrap{max-width:860px;margin-inline:0;padding-inline:0}.c-hd--seller .c-bell svg path{stroke:#fff}
 .l-seller .l-wrap>form.c-box{margin-top:var(--s5)}.l-seller .l-wrap form>.c-box:first-child{margin-top:0}
+/* 手順（広告を出すまでの流れなど） */
+.s-flow{counter-reset:f;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px var(--s4);padding:0;list-style:none;font-size:14px}.s-flow li{counter-increment:f;padding-top:10px;border-top:2px solid var(--main)}.s-flow b{display:block;margin-bottom:4px}.s-flow b::before{content:counter(f) "　"}
+@media(max-width:767px){.s-flow{grid-template-columns:minmax(0,1fr)}.s-flow li{padding-top:8px}}
