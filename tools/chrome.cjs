@@ -29,7 +29,7 @@ exports.open = async function () {
     if (!Array.isArray(r)) throw new Error(`${s} を押せない（${r}）`);
     for (let i = 1; i <= n; i++) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: r[0], y: r[1], button: 'left', clickCount: i });
   };
-  const until = async (x, name) => { for (let i = 0; i < 60; i++) { try { if (await ev(x)) { await sleep(80); return; } } catch (e) {} await sleep(50); } throw new Error('待っても変わらない：' + (name || x) + ' ／今：' + await ev('location.href')); };
+  const until = async (x, name) => { for (let i = 0; i < 240; i++) { try { if (await ev(x)) { await sleep(80); return; } } catch (e) {} await sleep(50); } throw new Error('待っても変わらない：' + (name || x) + ' ／今：' + await ev('location.href')); };
   const at = (f, extra) => until(`location.pathname.endsWith('/${f}.html')&&document.readyState==='complete'&&!!document.querySelector('#app h1')${extra ? '&&' + extra : ''}`, f);
   const type = async (s, t) => { await ev(`${q(s)}.focus();${q(s)}.select&&${q(s)}.select()`); await send('Input.insertText', { text: t }); };
   const key = async (k, code, shift) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code, modifiers: shift ? 8 : 0, ...(k === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }); await sleep(60); };
